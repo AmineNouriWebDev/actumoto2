@@ -143,8 +143,9 @@ function AuthSplitStageInner({
 
   return (
     <div className="auth-page-container -mt-[80px] min-h-screen relative">
-      {/* Fond ambiance léger sur grands écrans */}
+      {/* Arrière-plan showroom lumineux et animé sur PC */}
       <div className="auth-bg-ambient" aria-hidden="true" />
+      <div className="auth-bg-beam" aria-hidden="true" />
 
       {/* Flèche retour en haut à droite */}
       <Link
@@ -477,18 +478,18 @@ function AuthSplitStageInner({
                 opacity: isLogin ? 0 : 1,
                 transform: isLogin ? "scale(1.06)" : "scale(1)",
                 transition: "opacity 0.65s ease, transform 0.85s ease",
-                filter: "brightness(0.75) contrast(1.08)",
+                filter: "brightness(1.02) contrast(1.04)",
               }}
             />
 
-            {/* Voile cinématique dégradé pour contraste parfait */}
+            {/* Voile cinématique léger pour préserver la luminosité des visuels */}
             <div
               style={{
                 position: "absolute",
                 inset: 0,
                 background: isLogin
-                  ? "linear-gradient(180deg, rgba(10,12,18,0.72) 0%, rgba(10,12,18,0.28) 42%, rgba(10,12,18,0.92) 86%, rgba(10,12,18,0.98) 100%)"
-                  : "linear-gradient(180deg, rgba(10,12,18,0.78) 0%, rgba(127,29,29,0.25) 45%, rgba(10,12,18,0.94) 86%, rgba(10,12,18,0.98) 100%)",
+                  ? "linear-gradient(180deg, rgba(10,12,18,0.45) 0%, rgba(10,12,18,0.1) 45%, rgba(10,12,18,0.85) 88%, rgba(10,12,18,0.95) 100%)"
+                  : "linear-gradient(180deg, rgba(15,23,42,0.35) 0%, rgba(255,255,255,0.02) 45%, rgba(10,12,18,0.82) 88%, rgba(10,12,18,0.94) 100%)",
                 transition: "background 0.6s ease",
               }}
             />
