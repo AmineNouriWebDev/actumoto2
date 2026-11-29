@@ -4097,12 +4097,23 @@ body.burger-menu-open {
 
 @media (min-width: 1024px) {
   .auth-page-container.auth-page-luminous {
-    padding: 5.5rem 2rem 3rem;
-    background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%);
+    justify-content: flex-end;
+    padding: 5.5rem clamp(2rem, 5vw, 6.5rem) 2.5rem 2rem;
+    background: #141821;
   }
 
   .auth-page-container.auth-page-luminous::before {
-    background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, transparent 70%);
+    background: linear-gradient(
+      90deg,
+      rgba(10, 12, 18, 0.05) 0%,
+      rgba(10, 12, 18, 0.12) 48%,
+      rgba(10, 12, 18, 0.42) 100%
+    );
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    top: 0;
+    left: 0;
     z-index: 1;
   }
 
@@ -4110,12 +4121,13 @@ body.burger-menu-open {
     display: block;
     position: absolute;
     inset: 0;
-    background-image: url("/img/background-desktop.webp");
+    background-image: url("/img/background-login-page.webp");
     background-size: cover;
-    background-position: center;
-    opacity: 0.94;
-    filter: contrast(1.04) brightness(1.03);
-    animation: authBgMotion 22s ease-in-out infinite;
+    background-position: left bottom;
+    background-repeat: no-repeat;
+    opacity: 1;
+    filter: contrast(1.03) brightness(1.02);
+    animation: none;
     pointer-events: none;
     z-index: 0;
   }
@@ -4124,29 +4136,27 @@ body.burger-menu-open {
     display: block;
     position: absolute;
     inset: -25%;
-    background:
-      radial-gradient(circle at 20% 25%, rgba(255, 255, 255, 0.52) 0%, transparent 45%),
-      linear-gradient(
-        115deg,
-        transparent 25%,
-        rgba(255, 255, 255, 0.28) 46%,
-        rgba(239, 68, 68, 0.12) 54%,
-        transparent 72%
-      );
-    animation: authBgBeamSweep 14s ease-in-out infinite;
+    background: linear-gradient(
+      115deg,
+      transparent 35%,
+      rgba(255, 255, 255, 0.16) 49%,
+      rgba(239, 68, 68, 0.08) 55%,
+      transparent 68%
+    );
+    animation: authBgBeamSweep 16s ease-in-out infinite;
     pointer-events: none;
     z-index: 1;
   }
 
   .auth-page-container.auth-page-luminous .auth-card {
-    max-width: 500px;
-    padding: 3rem 2.75rem;
-    background: linear-gradient(145deg, rgba(17, 20, 30, 0.9) 0%, rgba(13, 16, 24, 0.93) 100%);
-    backdrop-filter: blur(26px);
+    max-width: 460px;
+    padding: 2.35rem 2.25rem;
+    background: linear-gradient(145deg, rgba(15, 18, 27, 0.88) 0%, rgba(11, 14, 22, 0.92) 100%);
+    backdrop-filter: blur(22px);
     border: 1px solid rgba(255, 255, 255, 0.2);
     box-shadow:
-      0 32px 80px rgba(15, 23, 42, 0.45),
-      0 0 45px rgba(220, 38, 38, 0.12),
+      0 30px 70px rgba(0, 0, 0, 0.55),
+      0 0 40px rgba(220, 38, 38, 0.12),
       inset 0 1px 0 rgba(255, 255, 255, 0.14);
     z-index: 2;
   }
