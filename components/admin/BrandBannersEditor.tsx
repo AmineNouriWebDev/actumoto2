@@ -1,13 +1,29 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   createBrandBanner,
   toggleBrandBannerVisibility,
   updateBrandBannerPosition,
   deleteBrandBanner,
+  deleteSavedBanner,
 } from "@/lib/admin-actions/brand-banners";
-import { Plus, Trash2, Eye, EyeOff, ExternalLink, Image as ImageIcon, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Eye,
+  EyeOff,
+  ExternalLink,
+  Image as ImageIcon,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
+  FolderOpen,
+  Upload,
+  Check,
+  BookmarkCheck,
+} from "lucide-react";
 
 interface BrandBanner {
   id: string;
@@ -22,46 +38,155 @@ interface BrandBanner {
   isVisible: boolean;
 }
 
+interface SavedBannerItem {
+  id: string;
+  imageDesktop: string;
+  imageMobile?: string | null;
+  title?: string | null;
+  link?: string | null;
+  altText?: string | null;
+}
+
 interface BrandBannersEditorProps {
   brandId: string;
   brandName: string;
   initialBanners: BrandBanner[];
+  initialSavedBanners?: SavedBannerItem[];
+}
+
+function normalizeImg(url?: string | null) {
+  if (!url) return "";
+  return url.startsWith("./") ? url.substring(1) : url;
 }
 
 export default function BrandBannersEditor({
   brandId,
   brandName,
   initialBanners,
+  initialSavedBanners = [],
 }: BrandBannersEditorProps) {
+  const router = useRouter();
   const [banners, setBanners] = useState<BrandBanner[]>(initialBanners);
+  const [savedBanners, setSavedBanners] = useState<SavedBannerItem[]>(initialSavedBanners);
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Form states
   const [isAdding, setIsAdding] = useState(false);
+  const [sourceMode, setSourceMode] = useState<"library" | "upload">(
+    initialSavedBanners.length > 0 ? "library" : "upload"
+  );
+  const [selectedSavedId, setSelectedSavedId] = useState<string>(
+    initialSavedBanners[0]?.id || ""
+  );
+  const [titleInput, setTitleInput] = useState<string>(
+    initialSavedBanners[0]?.title || ""
+  );
+  const [linkInput, setLinkInput] = useState<string>(
+    initialSavedBanners[0]?.link || ""
+  );
   const [position, setPosition] = useState<"TOP" | "BOTTOM" | "BOTH">("TOP");
+
+  const handleSelectLibraryBanner = (item: SavedBannerItem) => {
+    setSelectedSavedId(item.id);
+    setTitleInput(item.title || "");
+    setLinkInput(item.link || "");
+  };
+
+  const handleOpenAddForm = () => {
+    const nextState = !isAdding;
+    setIsAdding(nextState);
+    if (nextState) {
+      setErrorMessage(null);
+      setSuccessMessage(null);
+      if (savedBanners.length > 0) {
+        setSourceMode("library");
+        if (!selectedSavedId || !savedBanners.some((s) => s.id === selectedSavedId)) {
+          handleSelectLibraryBanner(savedBanners[0]);
+        }
+      } else {
+        setSourceMode("upload");
+        setSelectedSavedId("");
+        setTitleInput("");
+        setLinkInput("");
+      }
+    }
+  };
 
   const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
 
+    if (sourceMode === "library" && !selectedSavedId) {
+      setErrorMessage("Veuillez sélectionner une bannière dans la bibliothèque ou uploader une nouvelle.");
+      return;
+    }
+
     const form = e.currentTarget;
     const formData = new FormData(form);
     formData.set("position", position);
+    formData.set("title", titleInput);
+    formData.set("link", linkInput);
+
+    if (sourceMode === "library") {
+      formData.set("savedBannerId", selectedSavedId);
+      formData.delete("imageDesktopFile");
+      formData.delete("imageMobileFile");
+    } else {
+      formData.delete("savedBannerId");
+    }
 
     startTransition(async () => {
       const res = await createBrandBanner(brandId, formData);
       if (res?.error) {
         setErrorMessage(res.error);
       } else {
-        setSuccessMessage("Bannière ajoutée avec succès !");
+        if (res?.banner) {
+          setBanners((prev) => [...prev, res.banner]);
+          const nextSaved = res.savedBanner;
+          if (sourceMode === "upload" && nextSaved?.id) {
+            setSavedBanners((prev) => {
+              const filtered = prev.filter((s) => s.imageDesktop !== nextSaved.imageDesktop);
+              return [nextSaved, ...filtered];
+            });
+            setSelectedSavedId(nextSaved.id);
+          }
+        }
+        setSuccessMessage(
+          sourceMode === "upload"
+            ? "Bannière ajoutée et sauvegardée dans votre bibliothèque réutilisable !"
+            : "Bannière ajoutée depuis votre bibliothèque !"
+        );
         form.reset();
         setIsAdding(false);
-        // Optimistic refresh can be done or window reload/router refresh
-        window.location.reload();
+        router.refresh();
       }
+    });
+  };
+
+  const handleDeleteSaved = (e: React.MouseEvent, item: SavedBannerItem) => {
+    e.stopPropagation();
+    if (
+      !confirm(
+        "Retirer cette bannière de la bibliothèque réutilisable ? (Les marques qui l'affichent déjà ne seront pas affectées.)"
+      )
+    ) {
+      return;
+    }
+    const nextList = savedBanners.filter((s) => s.id !== item.id);
+    setSavedBanners(nextList);
+    if (selectedSavedId === item.id) {
+      if (nextList.length > 0) {
+        handleSelectLibraryBanner(nextList[0]);
+      } else {
+        setSelectedSavedId("");
+        setSourceMode("upload");
+      }
+    }
+    startTransition(async () => {
+      await deleteSavedBanner(item.id, brandId);
     });
   };
 
@@ -84,7 +209,7 @@ export default function BrandBannersEditor({
   };
 
   const handleDelete = (id: string) => {
-    if (!confirm("Voulez-vous vraiment supprimer cette bannière ?")) return;
+    if (!confirm("Voulez-vous vraiment supprimer cette bannière de cette marque ?")) return;
     setBanners((prev) => prev.filter((b) => b.id !== id));
     startTransition(async () => {
       await deleteBrandBanner(id, brandId);
@@ -106,12 +231,12 @@ export default function BrandBannersEditor({
             Bannières de la Marque {brandName}
           </h2>
           <p style={{ color: "#9ca3af", fontSize: "0.85rem", marginTop: "0.25rem" }}>
-            Ajoutez des bannières spécifiques pour cette marque. Si vous activez plus d'une bannière au même endroit, elles s'animent automatiquement sous forme de carrousel pleine largeur.
+            Réutilisez une bannière déjà enregistrée sur le site ou uploadez-en une nouvelle (elle sera automatiquement sauvegardée pour les autres marques).
           </p>
         </div>
         <button
           type="button"
-          onClick={() => setIsAdding(!isAdding)}
+          onClick={handleOpenAddForm}
           className="btn-primary"
           style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.5rem 1rem", fontSize: "0.875rem" }}
         >
@@ -133,6 +258,11 @@ export default function BrandBannersEditor({
           <strong style={{ color: bottomCount > 1 ? "#ef4444" : bottomCount === 1 ? "#10b981" : "#6b7280" }}>
             {bottomCount === 0 ? "Aucune" : bottomCount === 1 ? "1 bannière statique" : `${bottomCount} bannières (Carrousel)`}
           </strong>
+        </div>
+        <div style={{ background: "#1f2937", padding: "0.6rem 1rem", borderRadius: "0.5rem", border: "1px solid #374151", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+          <BookmarkCheck size={15} color="#60a5fa" />
+          <span style={{ color: "#9ca3af" }}>Bibliothèque : </span>
+          <strong style={{ color: "#60a5fa" }}>{savedBanners.length} enregistrée(s)</strong>
         </div>
       </div>
 
@@ -161,36 +291,213 @@ export default function BrandBannersEditor({
           }}
         >
           <h3 style={{ color: "#ffffff", fontSize: "1rem", fontWeight: 600, marginBottom: "1rem" }}>
-            Nouvelle Bannière pour {brandName}
+            Ajouter une Bannière pour {brandName}
           </h3>
 
-          <div className="admin-form-grid">
-            <div className="form-group">
-              <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <ImageIcon size={16} /> Image Desktop / PC (Requise) *
-              </label>
-              <input
-                type="file"
-                name="imageDesktopFile"
-                accept="image/*"
-                required
-                style={{ background: "#1f2937", color: "#f3f4f6", padding: "0.5rem", borderRadius: "0.375rem", width: "100%", border: "1px solid #4b5563" }}
-              />
-              <span className="form-hint">Recommandé : format panoramique (ex: 1920x500 ou 1600x450). Converti automatiquement en WebP.</span>
-            </div>
+          {/* Onglets : Bibliothèque sauvegardée vs Nouvel Upload */}
+          <div style={{ display: "flex", gap: "0.75rem", marginBottom: "1.25rem", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              onClick={() => setSourceMode("library")}
+              disabled={savedBanners.length === 0}
+              style={{
+                flex: 1,
+                minWidth: "220px",
+                padding: "0.75rem 1rem",
+                borderRadius: "0.5rem",
+                border: sourceMode === "library" ? "2px solid #ef4444" : "1px solid #4b5563",
+                background: sourceMode === "library" ? "#ef444420" : "#1f2937",
+                color: savedBanners.length === 0 ? "#6b7280" : sourceMode === "library" ? "#ffffff" : "#d1d5db",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "0.5rem",
+                fontWeight: 600,
+                fontSize: "0.875rem",
+                cursor: savedBanners.length === 0 ? "not-allowed" : "pointer",
+              }}
+            >
+              <FolderOpen size={17} color={sourceMode === "library" ? "#ef4444" : "#9ca3af"} />
+              Choisir dans la bibliothèque ({savedBanners.length})
+            </button>
 
-            <div className="form-group">
-              <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                <ImageIcon size={16} /> Image Mobile (Optionnelle)
-              </label>
-              <input
-                type="file"
-                name="imageMobileFile"
-                accept="image/*"
-                style={{ background: "#1f2937", color: "#f3f4f6", padding: "0.5rem", borderRadius: "0.375rem", width: "100%", border: "1px solid #4b5563" }}
-              />
-              <span className="form-hint">Si non fournie, l'image PC s'adaptera automatiquement.</span>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSourceMode("upload");
+                setTitleInput("");
+                setLinkInput("");
+              }}
+              style={{
+                flex: 1,
+                minWidth: "220px",
+                padding: "0.75rem 1rem",
+                borderRadius: "0.5rem",
+                border: sourceMode === "upload" ? "2px solid #ef4444" : "1px solid #4b5563",
+                background: sourceMode === "upload" ? "#ef444420" : "#1f2937",
+                color: sourceMode === "upload" ? "#ffffff" : "#d1d5db",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "0.5rem",
+                fontWeight: 600,
+                fontSize: "0.875rem",
+                cursor: "pointer",
+              }}
+            >
+              <Upload size={17} color={sourceMode === "upload" ? "#ef4444" : "#9ca3af"} />
+              Uploader une nouvelle bannière
+            </button>
+          </div>
+
+          <div className="admin-form-grid">
+            {sourceMode === "library" ? (
+              <div className="form-group span-2">
+                <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem", marginBottom: "0.5rem" }}>
+                  <span>Sélectionnez une bannière sauvegardée *</span>
+                  <span style={{ fontSize: "0.75rem", color: "#9ca3af", fontWeight: 400 }}>
+                    Cliquez sur un visuel pour le réutiliser immédiatement
+                  </span>
+                </label>
+
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))",
+                    gap: "0.75rem",
+                    maxHeight: "300px",
+                    overflowY: "auto",
+                    padding: "0.25rem",
+                  }}
+                >
+                  {savedBanners.map((item) => {
+                    const isSelected = selectedSavedId === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => handleSelectLibraryBanner(item)}
+                        style={{
+                          position: "relative",
+                          borderRadius: "0.6rem",
+                          overflow: "hidden",
+                          background: "#1f2937",
+                          border: isSelected ? "2px solid #ef4444" : "1px solid #374151",
+                          boxShadow: isSelected ? "0 0 0 2px rgba(239, 68, 68, 0.25)" : "none",
+                          cursor: "pointer",
+                          transition: "all 0.15s ease",
+                        }}
+                      >
+                        <div style={{ position: "relative", height: "86px", background: "#0f172a" }}>
+                          <img
+                            src={normalizeImg(item.imageDesktop)}
+                            alt={item.title || "Bannière enregistrée"}
+                            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                          />
+                          {isSelected && (
+                            <span
+                              style={{
+                                position: "absolute",
+                                top: "0.4rem",
+                                left: "0.4rem",
+                                background: "#ef4444",
+                                color: "#fff",
+                                borderRadius: "9999px",
+                                padding: "0.18rem 0.45rem",
+                                fontSize: "0.7rem",
+                                fontWeight: 700,
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "0.2rem",
+                              }}
+                            >
+                              <Check size={12} /> Sélectionnée
+                            </span>
+                          )}
+                          {item.imageMobile && (
+                            <span
+                              style={{
+                                position: "absolute",
+                                bottom: "0.35rem",
+                                left: "0.4rem",
+                                background: "rgba(0,0,0,0.75)",
+                                color: "#e5e7eb",
+                                borderRadius: "0.25rem",
+                                padding: "0.1rem 0.35rem",
+                                fontSize: "0.65rem",
+                                fontWeight: 600,
+                              }}
+                            >
+                              + Mobile
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteSaved(e, item)}
+                            title="Retirer de la bibliothèque"
+                            style={{
+                              position: "absolute",
+                              top: "0.35rem",
+                              right: "0.35rem",
+                              background: "rgba(17, 24, 39, 0.85)",
+                              border: "1px solid rgba(239, 68, 68, 0.5)",
+                              color: "#f87171",
+                              borderRadius: "0.35rem",
+                              width: "26px",
+                              height: "26px",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              cursor: "pointer",
+                            }}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                        <div style={{ padding: "0.5rem 0.65rem" }}>
+                          <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "#f3f4f6", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                            {item.title || "Bannière sans titre"}
+                          </div>
+                          {item.link && (
+                            <div style={{ fontSize: "0.7rem", color: "#60a5fa", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                              {item.link.replace(/^https?:\/\//, "")}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="form-group">
+                  <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                    <ImageIcon size={16} /> Image Desktop / PC (Requise) *
+                  </label>
+                  <input
+                    type="file"
+                    name="imageDesktopFile"
+                    accept="image/*"
+                    required
+                    style={{ background: "#1f2937", color: "#f3f4f6", padding: "0.5rem", borderRadius: "0.375rem", width: "100%", border: "1px solid #4b5563" }}
+                  />
+                  <span className="form-hint">Recommandé : format panoramique (ex: 1920x500). Convertie en WebP et automatiquement sauvegardée dans votre bibliothèque.</span>
+                </div>
+
+                <div className="form-group">
+                  <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                    <ImageIcon size={16} /> Image Mobile (Optionnelle)
+                  </label>
+                  <input
+                    type="file"
+                    name="imageMobileFile"
+                    accept="image/*"
+                    style={{ background: "#1f2937", color: "#f3f4f6", padding: "0.5rem", borderRadius: "0.375rem", width: "100%", border: "1px solid #4b5563" }}
+                  />
+                  <span className="form-hint">Si non fournie, l'image PC s'adaptera automatiquement.</span>
+                </div>
+              </>
+            )}
 
             <div className="form-group span-2">
               <label>Emplacement / Position d'affichage *</label>
@@ -268,6 +575,8 @@ export default function BrandBannersEditor({
               <input
                 type="text"
                 name="title"
+                value={titleInput}
+                onChange={(e) => setTitleInput(e.target.value)}
                 placeholder="Ex: Nouvelle gamme Peugeot 2026"
                 style={{ background: "#1f2937", color: "#f3f4f6", padding: "0.5rem", borderRadius: "0.375rem", width: "100%", border: "1px solid #4b5563" }}
               />
@@ -278,29 +587,42 @@ export default function BrandBannersEditor({
               <input
                 type="url"
                 name="link"
+                value={linkInput}
+                onChange={(e) => setLinkInput(e.target.value)}
                 placeholder="https://..."
                 style={{ background: "#1f2937", color: "#f3f4f6", padding: "0.5rem", borderRadius: "0.375rem", width: "100%", border: "1px solid #4b5563" }}
               />
             </div>
           </div>
 
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.75rem", marginTop: "1rem" }}>
-            <button
-              type="button"
-              onClick={() => setIsAdding(false)}
-              className="btn-secondary"
-              style={{ padding: "0.5rem 1rem", fontSize: "0.875rem" }}
-            >
-              Annuler
-            </button>
-            <button
-              type="submit"
-              disabled={isPending}
-              className="btn-primary"
-              style={{ padding: "0.5rem 1.25rem", fontSize: "0.875rem" }}
-            >
-              {isPending ? "Téléchargement..." : "Enregistrer la bannière"}
-            </button>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", marginTop: "1rem", flexWrap: "wrap" }}>
+            <span style={{ fontSize: "0.78rem", color: "#9ca3af" }}>
+              {sourceMode === "upload"
+                ? "💾 Cette bannière sera automatiquement sauvegardée pour les autres marques."
+                : "⚡ Aucun ré-upload nécessaire : le fichier existant sera réutilisé."}
+            </span>
+            <div style={{ display: "flex", gap: "0.75rem" }}>
+              <button
+                type="button"
+                onClick={() => setIsAdding(false)}
+                className="btn-secondary"
+                style={{ padding: "0.5rem 1rem", fontSize: "0.875rem" }}
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="btn-primary"
+                style={{ padding: "0.5rem 1.25rem", fontSize: "0.875rem" }}
+              >
+                {isPending
+                  ? "Enregistrement..."
+                  : sourceMode === "library"
+                  ? "Ajouter la bannière sélectionnée"
+                  : "Uploader et enregistrer"}
+              </button>
+            </div>
           </div>
         </form>
       )}
@@ -308,7 +630,7 @@ export default function BrandBannersEditor({
       {/* Liste des bannières existantes */}
       {banners.length === 0 ? (
         <div style={{ textAlign: "center", padding: "2rem", color: "#6b7280", border: "1px dashed #374151", borderRadius: "0.5rem" }}>
-          Aucune bannière configurée pour cette marque. Cliquez sur "Ajouter une bannière" pour en créer une.
+          Aucune bannière configurée pour cette marque. Cliquez sur "Ajouter une bannière" pour en créer une ou en choisir une enregistrée.
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
@@ -332,7 +654,7 @@ export default function BrandBannersEditor({
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", minWidth: "180px" }}>
                 <div style={{ width: "90px", height: "45px", background: "#111827", borderRadius: "0.25rem", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid #4b5563" }}>
                   <img
-                    src={banner.imageDesktop.startsWith("./") ? banner.imageDesktop.substring(1) : banner.imageDesktop}
+                    src={normalizeImg(banner.imageDesktop)}
                     alt="PC"
                     style={{ width: "100%", height: "100%", objectFit: "cover" }}
                   />
@@ -340,7 +662,7 @@ export default function BrandBannersEditor({
                 {banner.imageMobile && (
                   <div style={{ width: "35px", height: "45px", background: "#111827", borderRadius: "0.25rem", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid #4b5563" }} title="Image Mobile">
                     <img
-                      src={banner.imageMobile.startsWith("./") ? banner.imageMobile.substring(1) : banner.imageMobile}
+                      src={normalizeImg(banner.imageMobile)}
                       alt="Mobile"
                       style={{ width: "100%", height: "100%", objectFit: "cover" }}
                     />
@@ -433,4 +755,3 @@ export default function BrandBannersEditor({
     </div>
   );
 }
-

@@ -167,6 +167,16 @@ model BrandBanner {
   @@index([brandId])
 }
 
+model SavedBanner {
+  id           String   @id @default(uuid())
+  imageDesktop String   @unique
+  imageMobile  String?
+  title        String?
+  link         String?
+  altText      String?
+  createdAt    DateTime @default(now())
+}
+
 enum Role {
   ADMIN
   DEALER

@@ -42,6 +42,8 @@ export async function updatePopup(formData: FormData) {
   revalidatePath("/");
 }
 
+import { saveBannerToLibrary } from "@/lib/admin-actions/brand-banners";
+
 export async function updateBanner(formData: FormData) {
   const altText = (formData.get("altText") as string || "").trim() || null;
   const isVisible = formData.get("isVisible") === "on";
@@ -72,6 +74,16 @@ export async function updateBanner(formData: FormData) {
   } else {
     await prisma.homepageBanner.create({ data: { imageDesktop, imageMobile, altText, isVisible } });
   }
+
+  if (imageDesktop) {
+    await saveBannerToLibrary({
+      imageDesktop,
+      imageMobile,
+      title: altText || "Bannière accueil",
+      altText,
+    });
+  }
+
   revalidatePath("/admin/banniere");
   revalidatePath("/");
 }

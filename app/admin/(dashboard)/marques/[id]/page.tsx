@@ -2,7 +2,7 @@ import prisma from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { updateBrand } from "@/lib/admin-actions/brands";
-import { getBrandBanners } from "@/lib/admin-actions/brand-banners";
+import { getBrandBanners, getSavedBanners } from "@/lib/admin-actions/brand-banners";
 import BrandDealersEditor from "@/components/admin/BrandDealersEditor";
 import BrandBannersEditor from "@/components/admin/BrandBannersEditor";
 
@@ -11,7 +11,10 @@ export default async function EditBrandPage({ params }: { params: Promise<{ id: 
   const brand = await prisma.brand.findUnique({ where: { id }, include: { dealerContact: true } });
   if (!brand) notFound();
   const dc = brand.dealerContact;
-  const banners = await getBrandBanners(id);
+  const [banners, savedBanners] = await Promise.all([
+    getBrandBanners(id),
+    getSavedBanners(),
+  ]);
 
   async function handleUpdate(formData: FormData) {
     "use server";
@@ -154,6 +157,7 @@ export default async function EditBrandPage({ params }: { params: Promise<{ id: 
         brandId={id}
         brandName={brand.name}
         initialBanners={banners}
+        initialSavedBanners={savedBanners}
       />
     </div>
   );
