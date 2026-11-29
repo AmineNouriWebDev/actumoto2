@@ -33,14 +33,17 @@ export default function CatalogClient({ models }: { models: any[] }) {
     return result;
   }, [models, marqueParam, categoryParam, minPriceParam, maxPriceParam]);
 
-  // Organisation par marque puis tri par prix croissant (exactement comme les filtres par catégorie et budget)
+  // Organisation par marque (ordre identique à /admin/marques) puis tri par prix croissant
   const { groupedByBrand, sortedBrands } = useMemo(() => {
     const grouped: Record<string, any[]> = {};
+    const brandOrders: Record<string, number> = {};
 
     filteredModels.forEach((model) => {
       const brandName = model.brand || "Autres";
       if (!grouped[brandName]) {
         grouped[brandName] = [];
+        brandOrders[brandName] =
+          typeof model.brandOrder === "number" ? model.brandOrder : 9999;
       }
       grouped[brandName].push(model);
     });
@@ -52,19 +55,16 @@ export default function CatalogClient({ models }: { models: any[] }) {
       );
     });
 
-    const sorted = Object.keys(grouped).sort((a, b) => a.localeCompare(b));
+    const sorted = Object.keys(grouped).sort((a, b) => {
+      const diff = (brandOrders[a] ?? 9999) - (brandOrders[b] ?? 9999);
+      return diff !== 0 ? diff : a.localeCompare(b);
+    });
 
     return { groupedByBrand: grouped, sortedBrands: sorted };
   }, [filteredModels]);
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-[1400px]">
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-xl md:text-2xl font-bold text-gray-800 font-sans">
-          {filteredModels.length} modèle(s) trouvé(s)
-        </h2>
-      </div>
-
+    <div className="container mx-auto px-4 pt-[2px] pb-8 max-w-[1400px]">
       {filteredModels.length === 0 ? (
         <div className="text-center py-20 text-gray-500 text-lg">
           Aucun modèle ne correspond à vos critères.

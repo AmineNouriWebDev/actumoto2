@@ -164,5 +164,8 @@ export async function updateBrandOrder(updates: { id: string; orderIndex: number
   );
   await Promise.all(promises);
   revalidatePath("/admin/marques");
+  revalidatePath("/modeles");
+  revalidatePath("/categories/[categorie]", "page");
+  revalidatePath("/budget/[budget]", "page");
   revalidatePath("/");
 }

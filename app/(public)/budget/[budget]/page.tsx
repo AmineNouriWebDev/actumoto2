@@ -5,6 +5,8 @@ import ModelCard from "@/components/modeles/ModelCard";
 import Link from "next/link";
 import ComparateurBar from "@/components/modeles/ComparateurBar";
 
+export const dynamic = "force-dynamic";
+
 // Price ranges — same as index.html
 const PRICE_RANGES: Record<string, { min: number; max: number; label: string }> = {
   "moins-de-4000":   { min: 0,     max: 4000,   label: "Moins de 4 000 DT" },
@@ -44,10 +46,11 @@ export default async function BudgetPage({ params }: { params: Promise<{ budget:
       isVisible: true,
     },
     include: { brand: true, category: true, images: { orderBy: { orderIndex: "asc" } }, specs: true },
+    orderBy: [{ orderIndex: "asc" }],
   });
 
   const groupedByBrand: Record<string, { models: any[]; brandOrder: number }> = {};
-  const brands = await prisma.brand.findMany({ orderBy: { id: "asc" } });
+  const brands = await prisma.brand.findMany({ orderBy: { orderIndex: "asc" } });
 
   modelsData.forEach((model) => {
     const brandName = model.brand.name;

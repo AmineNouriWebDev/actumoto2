@@ -103,39 +103,6 @@ export async function saveBannerToLibrary(input: {
 export async function getSavedBanners() {
   await ensureBannerTables();
 
-  // Synchronise automatiquement les bannières déjà présentes sur le site (BrandBanner + HomepageBanner)
-  try {
-    await prisma.$executeRawUnsafe(`
-      INSERT INTO "SavedBanner" ("id", "imageDesktop", "imageMobile", "title", "link", "altText", "createdAt")
-      SELECT DISTINCT ON ("imageDesktop")
-        md5("imageDesktop") || '-bb',
-        "imageDesktop",
-        "imageMobile",
-        "title",
-        "link",
-        "altText",
-        COALESCE("createdAt", CURRENT_TIMESTAMP)
-      FROM "BrandBanner"
-      WHERE "imageDesktop" IS NOT NULL AND "imageDesktop" <> ''
-      ORDER BY "imageDesktop", "createdAt" DESC
-      ON CONFLICT ("imageDesktop") DO NOTHING;
-    `);
-    await prisma.$executeRawUnsafe(`
-      INSERT INTO "SavedBanner" ("id", "imageDesktop", "imageMobile", "title", "altText")
-      SELECT
-        md5("imageDesktop") || '-hb',
-        "imageDesktop",
-        "imageMobile",
-        COALESCE("altText", 'Bannière accueil'),
-        "altText"
-      FROM "HomepageBanner"
-      WHERE "imageDesktop" IS NOT NULL AND "imageDesktop" <> ''
-      ON CONFLICT ("imageDesktop") DO NOTHING;
-    `);
-  } catch {
-    // ignore backfill issues
-  }
-
   try {
     return await prisma.savedBanner.findMany({
       orderBy: { createdAt: "desc" },

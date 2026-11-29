@@ -3,6 +3,8 @@ import Link from "next/link";
 import CatalogClient from "@/components/modeles/CatalogClient";
 import prisma from "@/lib/prisma";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Modèles de Motos & Scooters - Catalogue & Prix | actumoto.tn",
   description: "🇹🇳 Catalogue complet de motos et scooters avec prix en Tunisie. Découvrez tous les modèles par marque : Peugeot, CFMOTO, Suzuki. Comparateur de prix motos.",
@@ -20,6 +22,7 @@ export default async function ModelesPage() {
   const formattedModels = modelsData.map((m) => ({
     ...m,
     brand: m.brand.name,
+    brandOrder: m.brand.orderIndex,
     category: m.category?.name,
     images: m.images.map((img: any) => img.url),
   }));
@@ -87,16 +90,10 @@ export default async function ModelesPage() {
         </Link>
       </div>
 
-      <section className="pt-2 pb-6 md:pt-4 md:pb-8 text-center bg-gray-50 border-b border-gray-200">
-        <div className="container mx-auto px-4">
-          <h1 className="futurist-font text-3xl md:text-5xl text-gray-900 mb-4 uppercase">
-            CATALOGUE <span className="text-red-600">MOTOS & SCOOTERS</span>
-          </h1>
-          <p className="text-gray-600 max-w-2xl mx-auto text-lg">
-            Trouvez la moto ou le scooter qui vous correspond parmi notre sélection des meilleures marques en Tunisie.
-          </p>
-        </div>
-      </section>
+      <div className="sr-only">
+        <h1>Catalogue Motos &amp; Scooters en Tunisie</h1>
+        <p>Trouvez la moto ou le scooter qui vous correspond parmi notre sélection des meilleures marques en Tunisie.</p>
+      </div>
 
       <Suspense fallback={<div className="container mx-auto p-12 text-center text-xl">Chargement du catalogue...</div>}>
         <CatalogClient models={formattedModels} />

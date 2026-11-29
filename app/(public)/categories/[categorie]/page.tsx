@@ -7,6 +7,8 @@ import ComparateurBar from "@/components/modeles/ComparateurBar";
 
 const CATEGORIES = ["Sportive", "Trail", "Roadster", "Scooter", "Electrique", "Motocube", "Custom", "Motocross", "Mobylette"];
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }: { params: Promise<{ categorie: string }> }) {
   const { categorie } = await params;
   const categoryName = decodeURIComponent(categorie);
@@ -31,17 +33,19 @@ export default async function CategoriePage({ params }: { params: Promise<{ cate
     modelsData = await prisma.model.findMany({
       where: { fuelType: { equals: "Electrique", mode: "insensitive" }, isVisible: true },
       include: { brand: true, category: true, images: { orderBy: { orderIndex: "asc" } }, specs: true },
+      orderBy: [{ orderIndex: "asc" }],
     });
   } else {
     modelsData = await prisma.model.findMany({
       where: { category: { name: { equals: categoryName, mode: "insensitive" } }, isVisible: true },
       include: { brand: true, category: true, images: { orderBy: { orderIndex: "asc" } }, specs: true },
+      orderBy: [{ orderIndex: "asc" }],
     });
   }
 
-  // Collect models grouped by brand
+  // Collect models grouped by brand (same order as /admin/marques: orderIndex asc)
   const groupedByBrand: Record<string, { models: any[]; brandOrder: number }> = {};
-  const brands = await prisma.brand.findMany({ orderBy: { id: "asc" } });
+  const brands = await prisma.brand.findMany({ orderBy: { orderIndex: "asc" } });
 
   modelsData.forEach((model) => {
     const brandName = model.brand.name;
