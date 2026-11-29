@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
       { source: "/comparateur.html", destination: "/comparateur", permanent: true },
       { source: "/coming-soon.html", destination: "/coming-soon", permanent: true },
       { source: "/actualite.html", destination: "/", permanent: true },
+      { source: "/site.webmanifest", destination: "/manifest.webmanifest", permanent: true },
     ];
   },
 };
