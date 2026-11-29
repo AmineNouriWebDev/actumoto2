@@ -73,7 +73,7 @@ function LoginForm({ showGoogle = true, showFacebook = true }: ConnexionClientPr
   };
 
   return (
-    <div className="auth-page-container -mt-[80px] min-h-screen relative">
+    <div className="auth-page-container auth-page-luminous -mt-[80px] min-h-screen relative">
       {/* Arrière-plan showroom lumineux et animé sur PC */}
       <div className="auth-bg-ambient" aria-hidden="true" />
       <div className="auth-bg-beam" aria-hidden="true" />
@@ -227,7 +227,7 @@ export default function ConnexionClient(props: ConnexionClientProps) {
   return (
     <Suspense
       fallback={
-        <div className="auth-page-container -mt-[80px] min-h-screen">
+        <div className="auth-page-container auth-page-luminous -mt-[80px] min-h-screen">
           <div className="auth-card" style={{ textAlign: "center", color: "#fff", padding: "3rem" }}>
             Chargement...
           </div>

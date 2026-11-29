@@ -38,16 +38,24 @@ export default async function ClientDashboardPage() {
   }
 
   return (
-    <div className="auth-page-container" style={{ minHeight: "100vh", alignItems: "flex-start" }}>
+    <div className="auth-page-container" style={{ minHeight: "100vh", alignItems: "flex-start", padding: "3.5rem 1rem 4rem" }}>
       <div className="container" style={{ position: "relative", zIndex: 1, width: "100%", maxWidth: "1200px" }}>
         
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "3rem", flexWrap: "wrap", gap: "1rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "2.5rem", flexWrap: "wrap", gap: "1rem" }}>
           <div>
-            <h1 style={{ fontSize: "2.5rem", fontWeight: 800, margin: 0, fontFamily: "Orbitron, sans-serif", color: "#fff" }}>Mon Compte</h1>
-            <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "1.1rem", marginTop: "0.5rem" }}>Bienvenue, <span style={{ color: "#fff", fontWeight: 600 }}>{user.name || user.email}</span></p>
+            <h1 style={{ fontSize: "2.5rem", fontWeight: 800, margin: 0, fontFamily: "Orbitron, sans-serif", color: "#ffffff" }}>Mon Compte</h1>
+            <p style={{ color: "rgba(255,255,255,0.78)", fontSize: "1.1rem", marginTop: "0.5rem" }}>
+              Bienvenue, <span style={{ color: "#ffffff", fontWeight: 700 }}>{user.name || user.email}</span>
+            </p>
           </div>
-        <ClientLogoutButton />
-      </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+            <Link href="/" className="compte-back-btn">
+              <span>←</span>
+              <span>Retour au site</span>
+            </Link>
+            <ClientLogoutButton />
+          </div>
+        </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "2.5rem" }}>
           

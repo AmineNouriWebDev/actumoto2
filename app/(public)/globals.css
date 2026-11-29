@@ -4096,17 +4096,17 @@ body.burger-menu-open {
 }
 
 @media (min-width: 1024px) {
-  .auth-page-container {
+  .auth-page-container.auth-page-luminous {
     padding: 5.5rem 2rem 3rem;
     background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%);
   }
 
-  .auth-page-container::before {
+  .auth-page-container.auth-page-luminous::before {
     background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, transparent 70%);
     z-index: 1;
   }
 
-  .auth-bg-ambient {
+  .auth-page-container.auth-page-luminous .auth-bg-ambient {
     display: block;
     position: absolute;
     inset: 0;
@@ -4120,7 +4120,7 @@ body.burger-menu-open {
     z-index: 0;
   }
 
-  .auth-bg-beam {
+  .auth-page-container.auth-page-luminous .auth-bg-beam {
     display: block;
     position: absolute;
     inset: -25%;
@@ -4138,7 +4138,7 @@ body.burger-menu-open {
     z-index: 1;
   }
 
-  .auth-card {
+  .auth-page-container.auth-page-luminous .auth-card {
     max-width: 500px;
     padding: 3rem 2.75rem;
     background: linear-gradient(145deg, rgba(17, 20, 30, 0.9) 0%, rgba(13, 16, 24, 0.93) 100%);
@@ -4150,5 +4150,27 @@ body.burger-menu-open {
       inset 0 1px 0 rgba(255, 255, 255, 0.14);
     z-index: 2;
   }
+}
+
+.compte-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.25rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 0.65rem;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.compte-back-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.5);
+  transform: translateY(-1px);
 }
 
