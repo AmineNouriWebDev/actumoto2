@@ -19,15 +19,33 @@ services:
       - prod_internal
     labels:
       - "traefik.enable=true"
-      # Main domain rules
-      - "traefik.http.routers.actumoto-prod.rule=Host(`actumoto.tn`) || Host(`www.actumoto.tn`)"
-      - "traefik.http.routers.actumoto-prod.entrypoints=websecure"
-      - "traefik.http.routers.actumoto-prod.tls.certresolver=letsencrypt"
-      - "traefik.http.services.actumoto-prod.loadbalancer.server.port=3000"
       # Redirect www to non-www
       - "traefik.http.middlewares.redirect-to-non-www.redirectregex.regex=^https?://www.actumoto.tn/(.*)"
       - "traefik.http.middlewares.redirect-to-non-www.redirectregex.replacement=https://actumoto.tn/$${1}"
+
+      # Administration protégée par BasicAuth (staging/test) et non indexable par Google
+      - "traefik.http.routers.actumoto-prod-admin.rule=(Host(`actumoto.tn`) || Host(`www.actumoto.tn`)) && PathPrefix(`/admin`)"
+      - "traefik.http.routers.actumoto-prod-admin.entrypoints=websecure"
+      - "traefik.http.routers.actumoto-prod-admin.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.actumoto-prod-admin.middlewares=redirect-to-non-www,auth-staging,noindex-staging"
+      - "traefik.http.routers.actumoto-prod-admin.priority=120"
+      - "traefik.http.routers.actumoto-prod-admin.service=actumoto-prod"
+
+      # Routes API / compte / auth non indexables
+      - "traefik.http.routers.actumoto-prod-noindex.rule=(Host(`actumoto.tn`) || Host(`www.actumoto.tn`)) && (PathPrefix(`/api/`) || PathPrefix(`/compte`) || PathPrefix(`/connexion`) || PathPrefix(`/inscription`) || PathPrefix(`/verify`))"
+      - "traefik.http.routers.actumoto-prod-noindex.entrypoints=websecure"
+      - "traefik.http.routers.actumoto-prod-noindex.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.actumoto-prod-noindex.middlewares=redirect-to-non-www,noindex-staging"
+      - "traefik.http.routers.actumoto-prod-noindex.priority=110"
+      - "traefik.http.routers.actumoto-prod-noindex.service=actumoto-prod"
+
+      # Main domain rules (ouvert et indexable par Google)
+      - "traefik.http.routers.actumoto-prod.rule=Host(`actumoto.tn`) || Host(`www.actumoto.tn`)"
+      - "traefik.http.routers.actumoto-prod.entrypoints=websecure"
+      - "traefik.http.routers.actumoto-prod.tls.certresolver=letsencrypt"
       - "traefik.http.routers.actumoto-prod.middlewares=redirect-to-non-www"
+      - "traefik.http.services.actumoto-prod.loadbalancer.server.port=3000"
+      - "traefik.docker.network=traefik_net"
 
   db:
     image: postgres:15-alpine
