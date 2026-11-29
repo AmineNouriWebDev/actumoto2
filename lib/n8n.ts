@@ -46,7 +46,8 @@ export async function notifyAdminNewComment(data: {
 
   const ratingText = data.rating && data.rating > 0 ? `${data.rating}/5` : "Sans note";
   const summary = `Nouveau commentaire de ${data.authorName} sur ${data.targetName} : "${data.comment}" (${ratingText})`;
-  const fullMessage = `💬 Nouveau commentaire à valider sur Actumoto !\n\n👤 Auteur : ${data.authorName} (${data.authorEmail})\n🏍️ Concerne : ${data.targetName}\n⭐ Note : ${ratingText}\n📝 Commentaire :\n« ${data.comment} »\n\n🔗 Validation : https://test.actumoto.tn/admin/commentaires`;
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://actumoto.tn").replace(/\/$/, "");
+  const fullMessage = `💬 Nouveau commentaire à valider sur Actumoto !\n\n👤 Auteur : ${data.authorName} (${data.authorEmail})\n🏍️ Concerne : ${data.targetName}\n⭐ Note : ${ratingText}\n📝 Commentaire :\n« ${data.comment} »\n\n🔗 Validation : ${siteUrl}/admin/commentaires`;
 
   try {
     const res = await fetch(webhookUrl, {

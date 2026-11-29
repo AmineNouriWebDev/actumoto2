@@ -19,26 +19,32 @@ services:
       - staging_internal
     labels:
       - "traefik.enable=true"
+      # Redirection permanente 301 de www.actumoto.tn et test.actumoto.tn vers https://actumoto.tn
+      - "traefik.http.middlewares.redirect-to-actumoto.redirectregex.regex=^https?://(www|test)\\.actumoto\\.tn/(.*)"
+      - "traefik.http.middlewares.redirect-to-actumoto.redirectregex.replacement=https://actumoto.tn/$${2}"
+      - "traefik.http.middlewares.redirect-to-actumoto.redirectregex.permanent=true"
+
       # Administration protégée par BasicAuth (staging) et non indexable par Google
-      - "traefik.http.routers.actumoto-staging-admin.rule=Host(`test.actumoto.tn`) && PathPrefix(`/admin`)"
+      - "traefik.http.routers.actumoto-staging-admin.rule=(Host(`actumoto.tn`) || Host(`www.actumoto.tn`) || Host(`test.actumoto.tn`)) && PathPrefix(`/admin`)"
       - "traefik.http.routers.actumoto-staging-admin.entrypoints=websecure"
       - "traefik.http.routers.actumoto-staging-admin.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.actumoto-staging-admin.middlewares=auth-staging,noindex-staging"
+      - "traefik.http.routers.actumoto-staging-admin.middlewares=redirect-to-actumoto,auth-staging,noindex-staging"
       - "traefik.http.routers.actumoto-staging-admin.priority=120"
       - "traefik.http.routers.actumoto-staging-admin.service=actumoto-staging"
 
       # Routes API / compte / auth non indexables (sans BasicAuth)
-      - "traefik.http.routers.actumoto-staging-noindex.rule=Host(`test.actumoto.tn`) && (PathPrefix(`/api/`) || PathPrefix(`/compte`) || PathPrefix(`/connexion`) || PathPrefix(`/inscription`) || PathPrefix(`/verify`))"
+      - "traefik.http.routers.actumoto-staging-noindex.rule=(Host(`actumoto.tn`) || Host(`www.actumoto.tn`) || Host(`test.actumoto.tn`)) && (PathPrefix(`/api/`) || PathPrefix(`/compte`) || PathPrefix(`/connexion`) || PathPrefix(`/inscription`) || PathPrefix(`/verify`))"
       - "traefik.http.routers.actumoto-staging-noindex.entrypoints=websecure"
       - "traefik.http.routers.actumoto-staging-noindex.tls.certresolver=letsencrypt"
-      - "traefik.http.routers.actumoto-staging-noindex.middlewares=noindex-staging"
+      - "traefik.http.routers.actumoto-staging-noindex.middlewares=redirect-to-actumoto,noindex-staging"
       - "traefik.http.routers.actumoto-staging-noindex.priority=110"
       - "traefik.http.routers.actumoto-staging-noindex.service=actumoto-staging"
 
-      # Site public ouvert et indexable par Google (aucun BasicAuth, aucun noindex)
-      - "traefik.http.routers.actumoto-staging.rule=Host(`test.actumoto.tn`)"
+      # Site public ouvert et indexable par Google sur actumoto.tn (aucun BasicAuth, aucun noindex)
+      - "traefik.http.routers.actumoto-staging.rule=Host(`actumoto.tn`) || Host(`www.actumoto.tn`) || Host(`test.actumoto.tn`)"
       - "traefik.http.routers.actumoto-staging.entrypoints=websecure"
       - "traefik.http.routers.actumoto-staging.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.actumoto-staging.middlewares=redirect-to-actumoto"
       - "traefik.http.services.actumoto-staging.loadbalancer.server.port=3000"
       - "traefik.docker.network=traefik_net"
 
@@ -64,9 +70,10 @@ services:
     labels:
       - "traefik.enable=true"
       # Médias /img publics et accessibles aux robots Google sans BasicAuth
-      - "traefik.http.routers.actumoto-static.rule=Host(`test.actumoto.tn`) && PathPrefix(`/img`)"
+      - "traefik.http.routers.actumoto-static.rule=(Host(`actumoto.tn`) || Host(`www.actumoto.tn`) || Host(`test.actumoto.tn`)) && PathPrefix(`/img`)"
       - "traefik.http.routers.actumoto-static.entrypoints=websecure"
       - "traefik.http.routers.actumoto-static.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.actumoto-static.middlewares=redirect-to-actumoto"
       - "traefik.http.services.actumoto-static.loadbalancer.server.port=80"
       - "traefik.docker.network=traefik_net"
 
