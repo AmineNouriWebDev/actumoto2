@@ -4,8 +4,8 @@
   "description": "Le 1er comparateur de prix de motos et scooters en Tunisie.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0a0c10",
-  "theme_color": "#dc2626",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
     {
       "src": "/img/icon-192x192.png",
