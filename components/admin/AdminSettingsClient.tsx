@@ -675,9 +675,11 @@ export default function AdminSettingsClient() {
               type="text"
               value={gscCode}
               onChange={(e) => setGscCode(e.target.value)}
-              placeholder="Ex: xYz123AbC..."
+              placeholder='Ex: xYz123AbC... ou <meta name="google-site-verification" content="..." />'
             />
-            <span className="form-hint">Valeur du champ content=&quot;...&quot; de la balise google-site-verification</span>
+            <span className="form-hint">
+              Optionnel si déjà validé via GA4 ou DNS. Collez le code ou la balise &lt;meta&gt; complète fournie par Search Console.
+            </span>
           </div>
 
           <div className="form-group">

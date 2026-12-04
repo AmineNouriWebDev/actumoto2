@@ -79,7 +79,9 @@ export async function PATCH(req: Request) {
       updateData.ga4MeasurementId = body.ga4MeasurementId.trim();
     }
     if (typeof body.googleSiteVerification === 'string') {
-      updateData.googleSiteVerification = body.googleSiteVerification.trim() || null;
+      const rawGsc = body.googleSiteVerification.trim();
+      const metaMatch = rawGsc.match(/content=["']([^"']+)["']/i);
+      updateData.googleSiteVerification = (metaMatch ? metaMatch[1].trim() : rawGsc) || null;
     }
     if (typeof body.metaPixelEnabled === 'boolean') {
       updateData.metaPixelEnabled = body.metaPixelEnabled;

@@ -1,32 +1,13 @@
 "use client";
 
 import Script from "next/script";
-import { Suspense, useEffect } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { GoogleAnalytics } from "@next/third-parties/google";
 
 interface AnalyticsScriptsProps {
   ga4Enabled: boolean;
   ga4MeasurementId: string;
   metaPixelEnabled?: boolean;
   metaPixelId?: string | null;
-}
-
-function Ga4RouteTracker({ measurementId }: { measurementId: string }) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  useEffect(() => {
-    if (!measurementId || typeof window === "undefined") return;
-    const gtag = (window as any).gtag;
-    if (typeof gtag === "function") {
-      const url = pathname + (searchParams?.toString() ? `?${searchParams.toString()}` : "");
-      gtag("config", measurementId, {
-        page_path: url,
-      });
-    }
-  }, [pathname, searchParams, measurementId]);
-
-  return null;
 }
 
 export default function AnalyticsScripts({
@@ -40,25 +21,7 @@ export default function AnalyticsScripts({
 
   return (
     <>
-      {ga4Enabled && cleanGa4Id && (
-        <>
-          <Script
-            src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(cleanGa4Id)}`}
-            strategy="afterInteractive"
-          />
-          <Script id="google-analytics-4" strategy="afterInteractive">
-            {`
-              window.dataLayer = window.dataLayer || [];
-              function gtag(){dataLayer.push(arguments);}
-              gtag('js', new Date());
-              gtag('config', '${cleanGa4Id}');
-            `}
-          </Script>
-          <Suspense fallback={null}>
-            <Ga4RouteTracker measurementId={cleanGa4Id} />
-          </Suspense>
-        </>
-      )}
+      {ga4Enabled && cleanGa4Id && <GoogleAnalytics gaId={cleanGa4Id} />}
 
       {metaPixelEnabled && cleanPixelId && (
         <Script id="meta-pixel" strategy="afterInteractive">
