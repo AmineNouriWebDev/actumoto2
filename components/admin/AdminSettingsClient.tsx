@@ -27,6 +27,7 @@ interface SiteSettingsData {
   carouselDelayMs?: number;
   ga4Enabled?: boolean;
   ga4MeasurementId?: string;
+  ga4PropertyId?: string | null;
   googleSiteVerification?: string | null;
   metaPixelEnabled?: boolean;
   metaPixelId?: string | null;
@@ -41,6 +42,7 @@ export default function AdminSettingsClient() {
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [savingSeo, setSavingSeo] = useState(false);
   const [ga4Id, setGa4Id] = useState("G-WGY6N6E618");
+  const [ga4PropertyId, setGa4PropertyId] = useState("");
   const [gscCode, setGscCode] = useState("");
   const [pixelId, setPixelId] = useState("2443539866090948");
   const [seoTitle, setSeoTitle] = useState("");
@@ -62,6 +64,7 @@ export default function AdminSettingsClient() {
       setSettings(data.settings);
       if (data.settings) {
         setGa4Id(data.settings.ga4MeasurementId || "G-WGY6N6E618");
+        setGa4PropertyId(data.settings.ga4PropertyId || "");
         setGscCode(data.settings.googleSiteVerification || "");
         setPixelId(data.settings.metaPixelId || "2443539866090948");
         setSeoTitle(data.settings.seoSiteTitle || "");
@@ -117,6 +120,7 @@ export default function AdminSettingsClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ga4MeasurementId: ga4Id,
+          ga4PropertyId: ga4PropertyId,
           googleSiteVerification: gscCode,
           metaPixelId: pixelId,
           seoSiteTitle: seoTitle,
@@ -667,6 +671,17 @@ export default function AdminSettingsClient() {
               placeholder="G-WGY6N6E618"
             />
             <span className="form-hint">Identifiant de l&apos;ancien site : G-WGY6N6E618</span>
+          </div>
+
+          <div className="form-group">
+            <label>ID de propriété GA4 (pour le Dashboard API)</label>
+            <input
+              type="text"
+              value={ga4PropertyId}
+              onChange={(e) => setGa4PropertyId(e.target.value)}
+              placeholder="Ex: 412345678 (numérique)"
+            />
+            <span className="form-hint">Dans GA4 : Admin &gt; Propriété &gt; Informations sur la propriété (différent du n° de compte)</span>
           </div>
 
           <div className="form-group">

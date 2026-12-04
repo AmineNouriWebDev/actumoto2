@@ -7,6 +7,7 @@ import ToastProvider from "@/components/admin/ToastProvider";
 import PushNotificationPrompt from "@/components/notifications/PushNotificationPrompt";
 import ProfileCompletionPrompt from "@/components/client/ProfileCompletionPrompt";
 import AnalyticsScripts from "@/components/seo/AnalyticsScripts";
+import ActumotoTracker from "@/components/seo/ActumotoTracker";
 import prisma from "@/lib/prisma";
 
 const DEFAULT_TITLE = "Comparateur de Prix Moto & Scooter N°1 en Tunisie | actumoto.tn";
@@ -137,6 +138,7 @@ export default async function RootLayout({
           metaPixelEnabled={metaPixelEnabled}
           metaPixelId={metaPixelId}
         />
+        <ActumotoTracker />
         <ToastProvider />
         <Header />
         <MainLayoutWrapper>{children}</MainLayoutWrapper>

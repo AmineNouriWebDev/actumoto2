@@ -78,6 +78,9 @@ export async function PATCH(req: Request) {
     if (typeof body.ga4MeasurementId === 'string') {
       updateData.ga4MeasurementId = body.ga4MeasurementId.trim();
     }
+    if (typeof body.ga4PropertyId === 'string') {
+      updateData.ga4PropertyId = body.ga4PropertyId.replace(/\D/g, '').trim() || null;
+    }
     if (typeof body.googleSiteVerification === 'string') {
       const rawGsc = body.googleSiteVerification.trim();
       const metaMatch = rawGsc.match(/content=["']([^"']+)["']/i);

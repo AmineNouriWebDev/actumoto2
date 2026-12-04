@@ -359,6 +359,7 @@ model SiteSettings {
   showFacebookLogin      Boolean @default(true)
   pushPromptEnabled      Boolean @default(true)
   ga4MeasurementId       String  @default("G-WGY6N6E618")
+  ga4PropertyId          String?
   ga4Enabled             Boolean @default(true)
   googleSiteVerification String?
   metaPixelId            String? @default("2443539866090948")
@@ -366,6 +367,28 @@ model SiteSettings {
   seoSiteTitle           String?
   seoSiteDescription     String?
   seoKeywords            String?
+}
+
+model AnalyticsView {
+  id          String   @id @default(uuid())
+  path        String
+  eventType   String   @default("PAGE_VIEW")
+  brandName   String?
+  modelId     String?
+  modelName   String?
+  category    String?
+  price       Int?
+  priceBucket String?
+  searchQuery String?
+  deviceType  String?
+  referrer    String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([eventType, createdAt])
+  @@index([modelId, createdAt])
+  @@index([category, createdAt])
+  @@index([priceBucket, createdAt])
 }
 
 model NouveauteItem {
