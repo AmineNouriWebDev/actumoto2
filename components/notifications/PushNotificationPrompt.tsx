@@ -4,6 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Bell, X, Check } from "lucide-react";
 import { toast } from "react-toastify";
+import {
+  isPushSupported,
+  requestAndSubscribePush,
+  syncExistingPushSubscription,
+} from "@/lib/push-client";
 
 interface PushNotificationPromptProps {
   enabled?: boolean;
@@ -12,18 +17,6 @@ interface PushNotificationPromptProps {
 
 const DISMISS_STORAGE_KEY = "actumoto_push_dismissed_at";
 const DISMISS_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000; // 7 jours
-
-function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
-  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = window.atob(base64);
-  const buffer = new ArrayBuffer(rawData.length);
-  const outputArray = new Uint8Array(buffer);
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
-}
 
 export default function PushNotificationPrompt({
   enabled = true,
@@ -44,49 +37,27 @@ export default function PushNotificationPrompt({
     pathname?.startsWith("/verify");
 
   useEffect(() => {
+    const onSubscribed = () => {
+      setAnimateIn(false);
+      setTimeout(() => setVisible(false), 250);
+    };
+    window.addEventListener("actumoto-push-subscribed", onSubscribed);
+    return () => window.removeEventListener("actumoto-push-subscribed", onSubscribed);
+  }, []);
+
+  useEffect(() => {
     if (!enabled || !vapidPublicKey || isExcludedRoute) return;
-    if (typeof window === "undefined") return;
-    if (
-      !("serviceWorker" in navigator) ||
-      !("PushManager" in window) ||
-      !("Notification" in window)
-    ) {
-      return;
-    }
+    if (!isPushSupported()) return;
 
     let cancelled = false;
 
-    const ensureServiceWorkerAndSync = async () => {
-      try {
-        const reg = await navigator.serviceWorker.register("/sw.js");
+    navigator.serviceWorker
+      .register("/sw.js")
+      .then((reg) => {
         swRegRef.current = reg;
-
-        // Si l'utilisateur a déjà accordé la permission, on s'assure qu'il est bien abonné en base
-        if (Notification.permission === "granted") {
-          const readyReg = await navigator.serviceWorker.ready;
-          let sub = await readyReg.pushManager.getSubscription();
-          if (!sub) {
-            sub = await readyReg.pushManager.subscribe({
-              userVisibleOnly: true,
-              applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
-            });
-          }
-          const json = sub.toJSON();
-          await fetch("/api/push/subscribe", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              endpoint: sub.endpoint,
-              keys: json.keys,
-            }),
-          }).catch(() => {});
-        }
-      } catch {
-        // Silencieux en cas de restriction navigateur
-      }
-    };
-
-    ensureServiceWorkerAndSync();
+        return syncExistingPushSubscription(vapidPublicKey);
+      })
+      .catch(() => {});
 
     if (Notification.permission === "granted" || Notification.permission === "denied") {
       return;
@@ -99,7 +70,6 @@ export default function PushNotificationPrompt({
 
     const timer = setTimeout(() => {
       if (cancelled) return;
-      // Vérifie une dernière fois avant d'afficher
       if (Notification.permission !== "default") return;
       setVisible(true);
       requestAnimationFrame(() => {
@@ -126,80 +96,39 @@ export default function PushNotificationPrompt({
     isRequestingRef.current = true;
     setRetryHint(null);
 
-    try {
-      // Appel direct dans le geste utilisateur sans modifier/désactiver le bouton avant réponse
-      const permission = await Notification.requestPermission();
+    const res = await requestAndSubscribePush(vapidPublicKey, swRegRef.current);
 
-      if (permission === "default") {
-        // La fenêtre navigateur s'est fermée sans choix définitif -> ne pas masquer pour 7 jours !
-        setRetryHint(
-          "Cliquez sur « Autoriser » en haut de votre navigateur (icône 🔔 ou 🔒) si la fenêtre s'est réduite, puis réessayez."
-        );
-        isRequestingRef.current = false;
-        return;
-      }
-
-      if (permission === "denied") {
-        toast.info(
-          "Notifications bloquées par votre navigateur. Vous pouvez les autoriser depuis l'icône 🔒 dans la barre d'adresse."
-        );
-        setAnimateIn(false);
-        setTimeout(() => setVisible(false), 350);
-        isRequestingRef.current = false;
-        return;
-      }
-
-      // permission === "granted"
-      setSubscribing(true);
-
-      const registration =
-        swRegRef.current || (await navigator.serviceWorker.register("/sw.js"));
-      const readyReg = await navigator.serviceWorker.ready;
-
-      let subscription = await readyReg.pushManager.getSubscription();
-      if (!subscription) {
-        subscription = await readyReg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
-        });
-      }
-
-      const subJson = subscription.toJSON();
-      const res = await fetch("/api/push/subscribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          endpoint: subscription.endpoint,
-          keys: subJson.keys,
-        }),
-      });
-
-      if (!res.ok) {
-        throw new Error("Erreur d'enregistrement serveur");
-      }
-
-      toast.success(
-        "Alertes activées ! Vous recevrez nos nouveautés et promos en direct."
+    if (res.status === "default") {
+      setRetryHint(
+        "Cliquez sur « Autoriser » en haut de votre navigateur (icône 🔔 ou 🔒) si la fenêtre s'est réduite, puis réessayez."
       );
-      if (readyReg.showNotification) {
-        readyReg
-          .showNotification("actumoto.tn — Alertes activées !", {
-            body: "Vous serez informé en avant-première des nouveaux modèles et baisses de prix.",
-            icon: "/img/icon-192x192.png",
-            badge: "/img/favicon-32x32.png",
-            tag: "actumoto-welcome",
-          })
-          .catch(() => {});
-      }
+      isRequestingRef.current = false;
+      return;
+    }
 
+    if (res.status === "denied") {
+      toast.info(
+        "Notifications bloquées par votre navigateur. Vous pouvez les autoriser depuis l'icône 🔒 dans la barre d'adresse."
+      );
       setAnimateIn(false);
       setTimeout(() => setVisible(false), 350);
-    } catch (error) {
-      console.error("Push subscription failed:", error);
-      toast.error("Impossible d'activer les notifications sur ce navigateur.");
-      setSubscribing(false);
       isRequestingRef.current = false;
+      return;
     }
+
+    if (res.status === "granted") {
+      setSubscribing(true);
+      toast.success(
+        "Notifications activées ! Vous recevrez nos nouveautés et promos en direct."
+      );
+      setAnimateIn(false);
+      setTimeout(() => setVisible(false), 350);
+      return;
+    }
+
+    toast.error("Impossible d'activer les notifications sur ce navigateur.");
+    setSubscribing(false);
+    isRequestingRef.current = false;
   };
 
   if (!visible || isExcludedRoute) return null;
@@ -229,7 +158,6 @@ export default function PushNotificationPrompt({
         </button>
 
         <div className="p-4 sm:p-5">
-          {/* En-tête icône animée + titre (sans badge "Alertes en direct") */}
           <div className="flex items-center gap-3.5 pr-6">
             <div className="relative shrink-0">
               <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-red-600/25 to-red-900/40 border border-red-500/40 flex items-center justify-center shadow-[0_0_20px_rgba(220,38,38,0.35)]">
@@ -273,7 +201,7 @@ export default function PushNotificationPrompt({
               ) : (
                 <>
                   <Check className="w-4 h-4" />
-                  {retryHint ? "Réessayer" : "Activer les alertes"}
+                  {retryHint ? "Réessayer" : "Activer les notifications"}
                 </>
               )}
             </button>

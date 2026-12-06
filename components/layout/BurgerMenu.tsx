@@ -17,7 +17,11 @@ import {
   Sliders,
   Sparkles,
   LayoutGrid,
+  Bell,
+  CheckCircle2,
 } from "lucide-react";
+import { toast } from "react-toastify";
+import { isPushSupported, requestAndSubscribePush } from "@/lib/push-client";
 
 interface CategoryItem {
   id?: string;
@@ -31,6 +35,7 @@ interface BurgerMenuProps {
   dashboardUrl: string;
   categories: CategoryItem[];
   isHome?: boolean;
+  vapidPublicKey?: string;
 }
 
 function cleanImgSrc(src?: string | null): string {
@@ -43,6 +48,7 @@ export default function BurgerMenu({
   dashboardUrl,
   categories,
   isHome = false,
+  vapidPublicKey = "",
 }: BurgerMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -337,8 +343,8 @@ export default function BurgerMenu({
             )}
           </section>
 
-          {/* SECTION 3 : MOTOS D'OCCASION (APRÈS LES FILTRES, JUSTE AVANT CONTACT & SUPPORT) */}
-          <section aria-label="Motos d'occasion">
+          {/* SECTION 3 : MOTOS D'OCCASION + NOTIFICATIONS */}
+          <section aria-label="Motos d'occasion" className="space-y-2.5">
             <Link
               href="/occasion"
               onClick={closeMenu}
@@ -349,11 +355,13 @@ export default function BurgerMenu({
                   <Tag className="w-4 h-4" />
                 </div>
                 <span className="font-bold text-sm text-white group-hover:text-red-400 transition-colors">
-                  Motos d'Occasion
+                  Motos d&apos;Occasion
                 </span>
               </div>
               <ChevronRight className="w-4 h-4 text-gray-500 group-hover:text-red-400 group-hover:translate-x-1 transition-all" />
             </Link>
+
+            <BurgerNotificationButton vapidPublicKey={vapidPublicKey} />
           </section>
         </div>
 
@@ -416,5 +424,98 @@ export default function BurgerMenu({
       {/* Rendu via Portal pour s'affranchir du backdrop-filter du header et être au-dessus du slider */}
       {mounted && createPortal(drawerContent, document.body)}
     </>
+  );
+}
+
+function BurgerNotificationButton({ vapidPublicKey }: { vapidPublicKey: string }) {
+  const [status, setStatus] = useState<"default" | "granted" | "denied" | "unsupported">("default");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const sync = () => {
+      if (!isPushSupported()) {
+        setStatus("unsupported");
+      } else {
+        setStatus(Notification.permission);
+      }
+    };
+    sync();
+    window.addEventListener("actumoto-push-subscribed", sync);
+    return () => window.removeEventListener("actumoto-push-subscribed", sync);
+  }, []);
+
+  if (status === "unsupported") return null;
+
+  const handleClick = async () => {
+    if (busy) return;
+    setBusy(true);
+
+    const res = await requestAndSubscribePush(vapidPublicKey);
+    setBusy(false);
+
+    if (res.status === "granted") {
+      setStatus("granted");
+      toast.success(
+        "Notifications activées ! Vous recevrez nos nouveautés et promos en direct."
+      );
+      return;
+    }
+
+    if (res.status === "denied") {
+      setStatus("denied");
+      toast.info(
+        "Notifications bloquées par votre navigateur. Cliquez sur l'icône 🔒 dans la barre d'adresse pour les autoriser."
+      );
+      return;
+    }
+
+    if (res.status === "default") {
+      toast.info(
+        "Cliquez sur « Autoriser » dans la fenêtre du navigateur pour activer les notifications."
+      );
+      return;
+    }
+
+    toast.error("Impossible d'activer les notifications sur ce navigateur.");
+  };
+
+  const isGranted = status === "granted";
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      disabled={busy}
+      className="w-full flex items-center justify-between p-3.5 rounded-xl bg-[#181a22] hover:bg-[#20232f] border border-neutral-800 hover:border-red-500/50 text-white transition-all group cursor-pointer text-left"
+    >
+      <div className="flex items-center gap-3">
+        <div
+          className={`w-9 h-9 rounded-lg flex items-center justify-center group-hover:scale-105 transition-transform border ${
+            isGranted
+              ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+              : "bg-red-500/15 text-red-400 border-red-500/30"
+          }`}
+        >
+          {isGranted ? <CheckCircle2 className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+        </div>
+        <div>
+          <span className="font-bold text-sm block text-white group-hover:text-red-400 transition-colors">
+            {busy
+              ? "Activation..."
+              : isGranted
+              ? "Notifications activées"
+              : "Activer les notifications"}
+          </span>
+          <span className="text-[11px] text-gray-400">
+            {isGranted
+              ? "Vous recevez les promos en direct"
+              : status === "denied"
+              ? "Bloquées dans le navigateur"
+              : "Nouveautés & promos moto"}
+          </span>
+        </div>
+      </div>
+      <ChevronRight className="w-4 h-4 text-gray-500 group-hover:text-red-400 group-hover:translate-x-1 transition-all shrink-0" />
+    </button>
   );
 }

@@ -24,6 +24,8 @@ export default async function Header() {
   );
   const defaultLogoSrc = hasLogo ? "/img/logo-final.jpeg" : "/img/logo2.webp";
   const useHomeNavEverywhere = (settings as any)?.useHomeNavEverywhere !== false;
+  const vapidPublicKey =
+    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || process.env.VAPID_PUBLIC_KEY || "";
 
   return (
     <HeaderClient
@@ -32,6 +34,7 @@ export default async function Header() {
       categories={categories}
       defaultLogoSrc={defaultLogoSrc}
       useHomeNavEverywhere={useHomeNavEverywhere}
+      vapidPublicKey={vapidPublicKey}
     />
   );
 }

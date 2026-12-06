@@ -134,8 +134,12 @@ async function fetchGa4Realtime(accessToken: string, propertyId: string) {
 }
 
 export async function getDashboardAnalytics(days = 30) {
-  const safeDays = days === 7 || days === 90 ? days : 30;
-  const sinceDate = new Date(Date.now() - safeDays * 86400 * 1000);
+  const safeDays = days === 1 || days === 7 || days === 90 ? days : 30;
+  const now = new Date();
+  const sinceDate =
+    safeDays === 1
+      ? new Date(now.getFullYear(), now.getMonth(), now.getDate())
+      : new Date(Date.now() - safeDays * 86400 * 1000);
 
   const settings = (await prisma.siteSettings.findFirst().catch(() => null)) as any;
   const ga4PropertyId = (
@@ -283,8 +287,9 @@ export async function getDashboardAnalytics(days = 30) {
   };
 
   if (accessToken && ga4PropertyId) {
-    const startDate = `${safeDays}daysAgo`;
+    const startDate = safeDays === 1 ? "today" : `${safeDays}daysAgo`;
     const endDate = "today";
+    const timeDim = safeDays === 1 ? "dateHour" : "date";
     try {
       const [
         realtimeUsers,
@@ -309,13 +314,13 @@ export async function getDashboardAnalytics(days = 30) {
         }),
         fetchGa4Report(accessToken, ga4PropertyId, {
           dateRanges: [{ startDate, endDate }],
-          dimensions: [{ name: "date" }],
+          dimensions: [{ name: timeDim }],
           metrics: [
             { name: "activeUsers" },
             { name: "sessions" },
             { name: "screenPageViews" },
           ],
-          orderBys: [{ dimension: { dimensionName: "date" } }],
+          orderBys: [{ dimension: { dimensionName: timeDim } }],
         }),
         fetchGa4Report(accessToken, ga4PropertyId, {
           dateRanges: [{ startDate, endDate }],
@@ -359,7 +364,9 @@ export async function getDashboardAnalytics(days = 30) {
       ga4.daily = (dailyRes?.rows || []).map((r: any) => {
         const rawDate = String(r.dimensionValues?.[0]?.value || "");
         const formattedDate =
-          rawDate.length === 8
+          rawDate.length === 10
+            ? `${rawDate.slice(8, 10)}h`
+            : rawDate.length === 8
             ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`
             : rawDate;
         return {
@@ -486,7 +493,10 @@ export async function getDashboardAnalytics(days = 30) {
   const dailyInternalMap: Record<string, number> = {};
 
   for (const ev of internalEvents) {
-    const dayKey = ev.createdAt.toISOString().slice(0, 10);
+    const dayKey =
+      safeDays === 1
+        ? `${String(ev.createdAt.getHours()).padStart(2, "0")}h`
+        : ev.createdAt.toISOString().slice(0, 10);
     dailyInternalMap[dayKey] = (dailyInternalMap[dayKey] || 0) + 1;
 
     if (ev.deviceType) {

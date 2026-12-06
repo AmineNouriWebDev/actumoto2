@@ -394,11 +394,16 @@ export default function AdminDashboardClient({
         </div>
 
         <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
-          {[7, 30, 90].map((d) => (
+          {[
+            { value: 1, label: "Aujourd'hui (24h)" },
+            { value: 7, label: "7j" },
+            { value: 30, label: "30j" },
+            { value: 90, label: "90j" },
+          ].map((opt) => (
             <button
-              key={d}
+              key={opt.value}
               type="button"
-              onClick={() => loadPeriod(d)}
+              onClick={() => loadPeriod(opt.value)}
               disabled={loading}
               style={{
                 padding: "0.45rem 0.85rem",
@@ -406,12 +411,12 @@ export default function AdminDashboardClient({
                 fontSize: "0.82rem",
                 fontWeight: 700,
                 cursor: "pointer",
-                border: days === d ? "1px solid #ef4444" : "1px solid #374151",
-                background: days === d ? "#dc2626" : "#1f2937",
+                border: days === opt.value ? "1px solid #ef4444" : "1px solid #374151",
+                background: days === opt.value ? "#dc2626" : "#1f2937",
                 color: "#ffffff",
               }}
             >
-              {d}j
+              {opt.label}
             </button>
           ))}
           <button
@@ -584,7 +589,11 @@ export default function AdminDashboardClient({
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: "1rem" }}>
         <TrendAreaChart
           title="Performance Google Search Console"
-          subtitle={`Clics et impressions organiques sur les ${days} derniers jours`}
+          subtitle={
+            days === 1
+              ? "Dernières 24h (Google publie les données Search Console sous 24–48h)"
+              : `Clics et impressions organiques sur les ${days} derniers jours`
+          }
           points={(gsc.daily || []).map((d: any) => ({
             label: d.date,
             primary: d.clicks,
@@ -600,7 +609,11 @@ export default function AdminDashboardClient({
           title={ga4.connected ? "Trafic Google Analytics 4" : "Consultations enregistrées sur le site"}
           subtitle={
             ga4.connected
-              ? `Visiteurs actifs et pages vues (${days} jours)`
+              ? days === 1
+                ? "Visiteurs actifs et pages vues par heure (aujourd'hui)"
+                : `Visiteurs actifs et pages vues (${days} jours)`
+              : days === 1
+              ? "Suivi interne par heure (aujourd'hui)"
               : `Suivi interne des pages et fiches motos (${days} jours)`
           }
           points={
@@ -726,7 +739,7 @@ export default function AdminDashboardClient({
           <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.9rem" }}>
             <Bike size={18} color="#ef4444" />
             <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700, color: "#f9fafb" }}>
-              Motos les plus consultées ({days}j)
+              Motos les plus consultées ({days === 1 ? "aujourd'hui" : `${days}j`})
             </h3>
           </div>
           {!internal.topModels || internal.topModels.length === 0 ? (
@@ -839,7 +852,7 @@ export default function AdminDashboardClient({
                 Top Recherches Google (Search Console)
               </h3>
             </div>
-            <span style={{ fontSize: "0.74rem", color: "#9ca3af" }}>{days} jours</span>
+            <span style={{ fontSize: "0.74rem", color: "#9ca3af" }}>{days === 1 ? "24h" : `${days} jours`}</span>
           </div>
           {!gsc.queries || gsc.queries.length === 0 ? (
             <div style={{ textAlign: "center", padding: "2rem 1rem", color: "#6b7280", fontSize: "0.85rem" }}>
@@ -885,7 +898,7 @@ export default function AdminDashboardClient({
                 {ga4.connected ? "Pages les plus vues (GA4)" : "Top Pages sur Google (Search Console)"}
               </h3>
             </div>
-            <span style={{ fontSize: "0.74rem", color: "#9ca3af" }}>{days} jours</span>
+            <span style={{ fontSize: "0.74rem", color: "#9ca3af" }}>{days === 1 ? "24h" : `${days} jours`}</span>
           </div>
 
           {ga4.connected && ga4.topPages?.length > 0 ? (

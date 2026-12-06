@@ -9,7 +9,8 @@ export async function GET(req: NextRequest) {
   }
 
   const daysParam = Number(req.nextUrl.searchParams.get("days") || "30");
-  const days = daysParam === 7 || daysParam === 90 ? daysParam : 30;
+  const days =
+    daysParam === 1 || daysParam === 7 || daysParam === 90 ? daysParam : 30;
 
   try {
     const data = await getDashboardAnalytics(days);

@@ -12,6 +12,7 @@ interface HeaderClientProps {
   categories: any[];
   defaultLogoSrc: string;
   useHomeNavEverywhere?: boolean;
+  vapidPublicKey?: string;
 }
 
 export default function HeaderClient({
@@ -20,6 +21,7 @@ export default function HeaderClient({
   categories,
   defaultLogoSrc,
   useHomeNavEverywhere = true,
+  vapidPublicKey = "",
 }: HeaderClientProps) {
   const pathname = usePathname();
   const isHome = pathname === "/";
@@ -65,6 +67,7 @@ export default function HeaderClient({
                 dashboardUrl={dashboardUrl}
                 categories={categories}
                 isHome={true}
+                vapidPublicKey={vapidPublicKey}
               />
             </div>
           </div>
