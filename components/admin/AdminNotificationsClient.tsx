@@ -662,7 +662,7 @@ export default function AdminNotificationsClient({
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "0.55rem" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
                   <img
-                    src="/img/favicon-32x32.png"
+                    src="/img/favicon-32x32.png?v=2"
                     alt=""
                     style={{ width: "16px", height: "16px", borderRadius: "4px" }}
                   />
@@ -675,7 +675,7 @@ export default function AdminNotificationsClient({
 
               <div style={{ display: "flex", gap: "0.85rem", alignItems: "flex-start" }}>
                 <img
-                  src="/img/icon-192x192.png"
+                  src="/img/icon-192x192.png?v=2"
                   alt="Actumoto"
                   style={{
                     width: "44px",

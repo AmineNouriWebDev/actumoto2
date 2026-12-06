@@ -43,8 +43,8 @@ export async function POST(req: NextRequest) {
       body: campaign.body,
       url: campaign.url || "/",
       image: campaign.imageUrl || undefined,
-      icon: "/img/icon-192x192.png",
-      badge: "/img/favicon-32x32.png",
+      icon: "/img/icon-192x192.png?v=2",
+      badge: "/img/favicon-32x32.png?v=2",
       tag: `actumoto-${campaign.id}`,
     });
 

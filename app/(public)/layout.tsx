@@ -63,15 +63,16 @@ export async function generateMetadata(): Promise<Metadata> {
     ...(googleVerification ? { verification: { google: googleVerification } } : {}),
     icons: {
       icon: [
-        { url: "/img/favicon-192.png", sizes: "192x192", type: "image/png" },
-        { url: "/favicon.ico" },
-        { url: "/img/favicon-16x16.png", sizes: "16x16", type: "image/png" },
-        { url: "/img/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+        { url: "/img/favicon-192.png?v=2", sizes: "192x192", type: "image/png" },
+        { url: "/favicon.ico?v=2" },
+        { url: "/img/favicon-16x16.png?v=2", sizes: "16x16", type: "image/png" },
+        { url: "/img/favicon-32x32.png?v=2", sizes: "32x32", type: "image/png" },
+        { url: "/img/icon-v2-512x512.webp", sizes: "512x512", type: "image/webp" },
       ],
-      apple: [{ url: "/img/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+      apple: [{ url: "/img/apple-touch-icon.png?v=2", sizes: "180x180", type: "image/png" }],
       other: [
-        { rel: "icon", url: "/img/icon-192x192.png", sizes: "192x192", type: "image/png" },
-        { rel: "icon", url: "/img/icon-512x512.png", sizes: "512x512", type: "image/png" },
+        { rel: "icon", url: "/img/icon-192x192.png?v=2", sizes: "192x192", type: "image/png" },
+        { rel: "icon", url: "/img/icon-512x512.png?v=2", sizes: "512x512", type: "image/png" },
       ],
     },
     openGraph: {
@@ -117,7 +118,7 @@ export default async function RootLayout({
   return (
     <html lang="fr-TN">
       <head>
-        <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="manifest" href="/manifest.webmanifest?v=2" />
         <link rel="author" href="https://maxsolving.com" />
         <meta name="theme-color" content="#000000" />
         <link

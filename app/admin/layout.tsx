@@ -4,6 +4,15 @@ import "./admin.css";
 export const metadata: Metadata = {
   title: "Administration — actumoto.tn",
   robots: "noindex, nofollow",
+  icons: {
+    icon: [
+      { url: "/favicon.ico?v=2" },
+      { url: "/img/favicon-16x16.png?v=2", sizes: "16x16", type: "image/png" },
+      { url: "/img/favicon-32x32.png?v=2", sizes: "32x32", type: "image/png" },
+      { url: "/img/icon-v2-512x512.webp", sizes: "512x512", type: "image/webp" },
+    ],
+    apple: [{ url: "/img/apple-touch-icon.png?v=2", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

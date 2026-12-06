@@ -30,8 +30,8 @@ self.addEventListener("push", (event) => {
   const title = data.title || "actumoto.tn — Nouveauté Moto";
   const baseOptions = {
     body: data.body || "Découvrez les dernières nouveautés et offres sur actumoto.tn",
-    icon: data.icon || "/img/icon-192x192.png",
-    badge: data.badge || "/img/favicon-32x32.png",
+    icon: data.icon || "/img/icon-192x192.png?v=2",
+    badge: data.badge || "/img/favicon-32x32.png?v=2",
     tag: data.tag || "actumoto-promo",
     renotify: true,
     vibrate: [120, 60, 120],
@@ -55,7 +55,7 @@ self.addEventListener("push", (event) => {
       // Repli sans image/actions si le navigateur refuse l'image externe
       return self.registration.showNotification(title, {
         body: baseOptions.body,
-        icon: "/img/icon-192x192.png",
+        icon: "/img/icon-192x192.png?v=2",
         data: baseOptions.data,
       });
     })

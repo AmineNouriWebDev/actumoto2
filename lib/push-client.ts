@@ -87,8 +87,8 @@ export async function requestAndSubscribePush(
       readyReg
         .showNotification("actumoto.tn — Notifications activées !", {
           body: "Vous serez informé en avant-première des nouveaux modèles et baisses de prix.",
-          icon: "/img/icon-192x192.png",
-          badge: "/img/favicon-32x32.png",
+          icon: "/img/icon-192x192.png?v=2",
+          badge: "/img/favicon-32x32.png?v=2",
           tag: "actumoto-welcome",
         })
         .catch(() => {});
