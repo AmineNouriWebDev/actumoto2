@@ -20,16 +20,65 @@ type User = {
   modelsQuota: number;
   modelsCreatedCount: number;
   createdAt: Date;
+  accounts?: {
+    provider: string;
+  }[];
   _count?: {
     favorites: number;
     reviews: number;
   };
 };
 
+const ITEMS_PER_PAGE = 20;
+
+function getProviderBadges(user: User): { key: string; label: string; bg: string; color: string; border: string }[] {
+  const providers = Array.from(new Set((user.accounts || []).map((a) => a.provider.toLowerCase())));
+  if (providers.length === 0) {
+    return [
+      {
+        key: "credentials",
+        label: "Email",
+        bg: "rgba(156, 163, 175, 0.14)",
+        color: "#d1d5db",
+        border: "rgba(156, 163, 175, 0.25)",
+      },
+    ];
+  }
+  return providers.map((p) => {
+    if (p === "facebook") {
+      return {
+        key: p,
+        label: "Facebook",
+        bg: "rgba(24, 119, 242, 0.16)",
+        color: "#60a5fa",
+        border: "rgba(24, 119, 242, 0.35)",
+      };
+    }
+    if (p === "google") {
+      return {
+        key: p,
+        label: "Google",
+        bg: "rgba(234, 67, 53, 0.14)",
+        color: "#fca5a5",
+        border: "rgba(234, 67, 53, 0.3)",
+      };
+    }
+    return {
+      key: p,
+      label: p,
+      bg: "rgba(156, 163, 175, 0.14)",
+      color: "#d1d5db",
+      border: "rgba(156, 163, 175, 0.25)",
+    };
+  });
+}
+
 export default function UsersListClient({ initialUsers }: { initialUsers: User[] }) {
   const [users, setUsers] = useState<User[]>(initialUsers);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
+  const [providerFilter, setProviderFilter] = useState<string>("ALL");
+  const [currentPage, setCurrentPage] = useState<number>(1);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [passwordUser, setPasswordUser] = useState<User | null>(null);
   const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
@@ -113,8 +162,33 @@ export default function UsersListClient({ initialUsers }: { initialUsers: User[]
                           (u.phone?.toLowerCase().includes(q) || "") ||
                           (u.city?.toLowerCase().includes(q) || "");
     const matchesRole = roleFilter === "ALL" || u.role === roleFilter;
-    return matchesSearch && matchesRole;
+    const providers = (u.accounts || []).map((a) => a.provider.toLowerCase());
+    const matchesProvider =
+      providerFilter === "ALL" ||
+      (providerFilter === "credentials" && providers.length === 0) ||
+      providers.includes(providerFilter);
+    return matchesSearch && matchesRole && matchesProvider;
   });
+
+  // Pagination (20 utilisateurs par page)
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
+  const paginatedUsers = filteredUsers.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const showingFrom = filteredUsers.length === 0 ? 0 : startIndex + 1;
+  const showingTo = Math.min(startIndex + ITEMS_PER_PAGE, filteredUsers.length);
+
+  // Compteurs récapitulatifs
+  const totalUsersCount = users.length;
+  const clientsCount = users.filter((u) => u.role === "CLIENT").length;
+  const dealersCount = users.filter((u) => u.role === "DEALER").length;
+  const facebookUsers = users.filter((u) =>
+    (u.accounts || []).some((a) => a.provider.toLowerCase() === "facebook")
+  );
+  const facebookWithEmailCount = facebookUsers.filter((u) => Boolean(u.email)).length;
+  const googleCount = users.filter((u) =>
+    (u.accounts || []).some((a) => a.provider.toLowerCase() === "google")
+  ).length;
 
   // Sauvegarde des modifications
   const handleSaveEdit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -124,7 +198,8 @@ export default function UsersListClient({ initialUsers }: { initialUsers: User[]
 
     const formData = new FormData(e.currentTarget);
     const name = formData.get("name") as string;
-    const email = formData.get("email") as string;
+    const rawEmail = ((formData.get("email") as string) || "").trim();
+    const email = rawEmail || undefined;
     const phone = ((formData.get("phone") as string) || "").trim() || null;
     const hasWhatsapp = Boolean(phone) && formData.get("hasWhatsapp") === "on";
     const city = ((formData.get("city") as string) || "").trim() || null;
@@ -133,7 +208,7 @@ export default function UsersListClient({ initialUsers }: { initialUsers: User[]
     const isVerified = formData.get("emailVerified") === "on";
 
     const res = await updateUser(editingUser.id, { 
-      name, email, phone, hasWhatsapp, city, role, modelsQuota, emailVerified: isVerified 
+      name, ...(email ? { email } : {}), phone, hasWhatsapp, city, role, modelsQuota, emailVerified: isVerified 
     });
 
     if (res.error) {
@@ -141,7 +216,7 @@ export default function UsersListClient({ initialUsers }: { initialUsers: User[]
     } else {
       toast.success("Utilisateur mis à jour avec succès.");
       setUsers(users.map(u => u.id === editingUser.id ? { 
-        ...u, name, email, phone, hasWhatsapp, city, role, modelsQuota, emailVerified: isVerified ? new Date() : null 
+        ...u, name, email: email ?? u.email, phone, hasWhatsapp, city, role, modelsQuota, emailVerified: isVerified ? new Date() : null 
       } : u));
       setEditingUser(null);
       router.refresh();
@@ -204,6 +279,52 @@ export default function UsersListClient({ initialUsers }: { initialUsers: User[]
 
   return (
     <div>
+      {/* Compteurs récapitulatifs */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+          gap: "0.85rem",
+          marginBottom: "1.25rem",
+        }}
+      >
+        <div className="admin-card" style={{ padding: "0.95rem 1.1rem", borderColor: "rgba(220, 38, 38, 0.35)" }}>
+          <div style={{ fontSize: "0.75rem", color: "#9ca3af", fontWeight: 600, textTransform: "uppercase" }}>
+            Total utilisateurs
+          </div>
+          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#fff", marginTop: "0.2rem" }}>
+            {totalUsersCount}
+          </div>
+          <div style={{ fontSize: "0.72rem", color: "#9ca3af", marginTop: "0.15rem" }}>
+            {clientsCount} client{clientsCount > 1 ? "s" : ""} • {dealersCount} pro{dealersCount > 1 ? "s" : ""}
+          </div>
+        </div>
+
+        <div className="admin-card" style={{ padding: "0.95rem 1.1rem" }}>
+          <div style={{ fontSize: "0.75rem", color: "#9ca3af", fontWeight: 600, textTransform: "uppercase" }}>
+            Inscriptions Google
+          </div>
+          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#fca5a5", marginTop: "0.2rem" }}>
+            {googleCount}
+          </div>
+          <div style={{ fontSize: "0.72rem", color: "#9ca3af", marginTop: "0.15rem" }}>
+            Email fourni par Google
+          </div>
+        </div>
+
+        <div className="admin-card" style={{ padding: "0.95rem 1.1rem" }}>
+          <div style={{ fontSize: "0.75rem", color: "#9ca3af", fontWeight: 600, textTransform: "uppercase" }}>
+            Inscriptions Facebook
+          </div>
+          <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "#60a5fa", marginTop: "0.2rem" }}>
+            {facebookUsers.length}
+          </div>
+          <div style={{ fontSize: "0.72rem", color: "#9ca3af", marginTop: "0.15rem" }}>
+            {facebookWithEmailCount}/{facebookUsers.length} avec email reçu
+          </div>
+        </div>
+      </div>
+
       <div className="admin-card" style={{ marginBottom: "1.5rem" }}>
         <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap", alignItems: "center" }}>
           <input 
@@ -211,19 +332,65 @@ export default function UsersListClient({ initialUsers }: { initialUsers: User[]
             placeholder="Rechercher (nom, email, téléphone, ville)..." 
             className="form-input" 
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setCurrentPage(1);
+            }}
             style={{ flex: 1, minWidth: "250px" }}
           />
           <select 
             className="form-select" 
             value={roleFilter} 
-            onChange={(e) => setRoleFilter(e.target.value)}
-            style={{ width: "200px" }}
+            onChange={(e) => {
+              setRoleFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            style={{ width: "180px" }}
           >
             <option value="ALL">Tous les rôles</option>
             <option value="CLIENT">Clients</option>
             <option value="DEALER">Concessionnaires</option>
           </select>
+          <select 
+            className="form-select" 
+            value={providerFilter} 
+            onChange={(e) => {
+              setProviderFilter(e.target.value);
+              setCurrentPage(1);
+            }}
+            style={{ width: "190px" }}
+          >
+            <option value="ALL">Toutes les sources</option>
+            <option value="google">Google</option>
+            <option value="facebook">Facebook</option>
+            <option value="credentials">Email / Mot de passe</option>
+          </select>
+        </div>
+
+        <div
+          style={{
+            marginTop: "0.85rem",
+            paddingTop: "0.75rem",
+            borderTop: "1px solid rgba(55, 65, 81, 0.6)",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "0.5rem",
+            fontSize: "0.82rem",
+            color: "#9ca3af",
+          }}
+        >
+          <span>
+            Affichage de <strong style={{ color: "#f9fafb" }}>{showingFrom}</strong> à{" "}
+            <strong style={{ color: "#f9fafb" }}>{showingTo}</strong> sur{" "}
+            <strong style={{ color: "#f9fafb" }}>{filteredUsers.length}</strong> utilisateur
+            {filteredUsers.length > 1 ? "s" : ""}
+            {filteredUsers.length !== totalUsersCount ? ` (sur ${totalUsersCount} au total)` : ""}
+          </span>
+          <span>
+            Page <strong style={{ color: "#f9fafb" }}>{safePage}</strong> / {totalPages} • 20 par page
+          </span>
         </div>
       </div>
 
@@ -242,15 +409,46 @@ export default function UsersListClient({ initialUsers }: { initialUsers: User[]
             </tr>
           </thead>
           <tbody>
-            {filteredUsers.length === 0 ? (
+            {paginatedUsers.length === 0 ? (
               <tr>
                 <td colSpan={8} style={{ textAlign: "center", padding: "2rem" }}>Aucun utilisateur trouvé.</td>
               </tr>
             ) : (
-              filteredUsers.map((user) => (
+              paginatedUsers.map((user) => {
+                const badges = getProviderBadges(user);
+                const isFacebookOnly = badges.some((b) => b.key === "facebook");
+                return (
                 <tr key={user.id}>
                   <td style={{ fontWeight: 500 }}>{user.name || "N/A"}</td>
-                  <td>{user.email}</td>
+                  <td>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                      {user.email ? (
+                        <span>{user.email}</span>
+                      ) : (
+                        <span style={{ color: "#9ca3af", fontStyle: "italic", fontSize: "0.82rem" }}>
+                          {isFacebookOnly ? "Non fourni par Facebook" : "Non renseigné"}
+                        </span>
+                      )}
+                      <div style={{ display: "flex", gap: "0.3rem", flexWrap: "wrap" }}>
+                        {badges.map((b) => (
+                          <span
+                            key={b.key}
+                            style={{
+                              fontSize: "0.68rem",
+                              fontWeight: 700,
+                              padding: "0.08rem 0.4rem",
+                              borderRadius: "9999px",
+                              background: b.bg,
+                              color: b.color,
+                              border: `1px solid ${b.border}`,
+                            }}
+                          >
+                            {b.label}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </td>
                   <td>
                     {user.phone ? (
                       <div style={{ display: "flex", flexDirection: "column", gap: "0.2rem" }}>
@@ -371,11 +569,82 @@ export default function UsersListClient({ initialUsers }: { initialUsers: User[]
                     </div>
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
+
+      {totalPages > 1 && (
+        <div className="admin-pagination" style={{ marginTop: "0.75rem", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="page-link"
+            disabled={safePage <= 1}
+            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            style={{
+              cursor: safePage <= 1 ? "not-allowed" : "pointer",
+              opacity: safePage <= 1 ? 0.45 : 1,
+            }}
+            aria-label="Page précédente"
+          >
+            ‹
+          </button>
+
+          {Array.from({ length: totalPages }, (_, i) => i + 1)
+            .filter((p) => {
+              if (totalPages <= 7) return true;
+              return p === 1 || p === totalPages || Math.abs(p - safePage) <= 1;
+            })
+            .reduce<(number | "ellipsis")[]>((acc, p, idx, arr) => {
+              if (idx > 0 && p - arr[idx - 1] > 1) {
+                acc.push("ellipsis");
+              }
+              acc.push(p);
+              return acc;
+            }, [])
+            .map((item, idx) =>
+              item === "ellipsis" ? (
+                <span
+                  key={`ellipsis-${idx}`}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    padding: "0 0.35rem",
+                    color: "#6b7280",
+                  }}
+                >
+                  …
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setCurrentPage(item)}
+                  className={`page-link ${item === safePage ? "active" : ""}`}
+                  style={{ cursor: "pointer" }}
+                >
+                  {item}
+                </button>
+              )
+            )}
+
+          <button
+            type="button"
+            className="page-link"
+            disabled={safePage >= totalPages}
+            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            style={{
+              cursor: safePage >= totalPages ? "not-allowed" : "pointer",
+              opacity: safePage >= totalPages ? 0.45 : 1,
+            }}
+            aria-label="Page suivante"
+          >
+            ›
+          </button>
+        </div>
+      )}
 
       {/* Modal Edition Utilisateur */}
       {editingUser && (
@@ -389,7 +658,7 @@ export default function UsersListClient({ initialUsers }: { initialUsers: User[]
               </div>
               <div className="form-group">
                 <label>Email</label>
-                <input type="email" name="email" className="form-input" defaultValue={editingUser.email || ""} required />
+                <input type="email" name="email" className="form-input" defaultValue={editingUser.email || ""} required={Boolean(editingUser.email)} placeholder="Aucun email renseigné" />
               </div>
               <div className="form-group">
                 <label>Téléphone</label>

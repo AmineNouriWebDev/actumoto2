@@ -20,7 +20,9 @@ export default async function AdminUsersPage() {
       <div className="admin-page-header">
         <div>
           <h1 className="admin-page-title">Utilisateurs</h1>
-          <p className="admin-page-subtitle">Gérez les comptes clients, professionnels et administrateurs.</p>
+          <p className="admin-page-subtitle">
+            {users.length} utilisateur{users.length > 1 ? "s" : ""} au total — Gérez les comptes clients, professionnels et administrateurs.
+          </p>
         </div>
       </div>
       <UsersListClient initialUsers={users as any[]} />

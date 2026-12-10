@@ -29,6 +29,11 @@ export async function getUsers() {
       modelsQuota: true,
       modelsCreatedCount: true,
       createdAt: true,
+      accounts: {
+        select: {
+          provider: true,
+        },
+      },
       _count: {
         select: {
           favorites: true,
