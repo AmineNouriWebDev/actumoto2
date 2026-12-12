@@ -30,7 +30,7 @@ export default async function Header() {
     path.join(process.cwd(), "public", "img", "logo-final.jpeg")
   );
   const defaultLogoSrc = hasLogo ? "/img/logo-final.jpeg" : "/img/logo2.webp";
-  const useHomeNavEverywhere = (settings as any)?.useHomeNavEverywhere !== false;
+  const useHomeNavEverywhere = settings?.useHomeNavEverywhere !== false;
   const vapidPublicKey =
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || process.env.VAPID_PUBLIC_KEY || "";
 

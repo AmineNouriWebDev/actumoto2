@@ -76,7 +76,7 @@ function confirmWithToast(message: string, toastId: string): Promise<boolean> {
     };
 
     toast.warning(
-      ({ closeToast }) => (
+      () => (
         <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
           <p
             style={{
@@ -92,10 +92,7 @@ function confirmWithToast(message: string, toastId: string): Promise<boolean> {
           <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
             <button
               type="button"
-              onClick={() => {
-                closeToast?.();
-                settle(false);
-              }}
+              onClick={() => settle(false)}
               style={{
                 padding: "0.35rem 0.7rem",
                 borderRadius: "6px",
@@ -111,10 +108,7 @@ function confirmWithToast(message: string, toastId: string): Promise<boolean> {
             </button>
             <button
               type="button"
-              onClick={() => {
-                closeToast?.();
-                settle(true);
-              }}
+              onClick={() => settle(true)}
               style={{
                 padding: "0.35rem 0.8rem",
                 borderRadius: "6px",
@@ -158,7 +152,10 @@ export default function CommentsThreadList({
 }: CommentsThreadListProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const [items, setItems] = useState<ThreadCommentItem[]>(comments);
+  const [deletedReviewIds, setDeletedReviewIds] = useState<Record<string, boolean>>({});
+  const [deletedReplyIds, setDeletedReplyIds] = useState<Record<string, boolean>>({});
+  const [editedReviewComments, setEditedReviewComments] = useState<Record<string, string>>({});
+  const [editedReplyComments, setEditedReplyComments] = useState<Record<string, string>>({});
   const [activeReplyTarget, setActiveReplyTarget] = useState<{
     reviewId: string;
     replyToUserId?: string | null;
@@ -183,18 +180,30 @@ export default function CommentsThreadList({
   const [deletingReplyId, setDeletingReplyId] = useState<string | null>(null);
   const [editedReplyNotices, setEditedReplyNotices] = useState<Record<string, boolean>>({});
 
-  useEffect(() => {
-    setItems(comments);
-  }, [comments]);
+  const items = comments
+    .filter((c) => !deletedReviewIds[c.id])
+    .map((c) => ({
+      ...c,
+      comment: editedReviewComments[c.id] ?? c.comment,
+      replies: (c.replies || [])
+        .filter((r) => !deletedReplyIds[r.id])
+        .map((r) => ({
+          ...r,
+          comment: editedReplyComments[r.id] ?? r.comment,
+        })),
+    }));
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const hash = window.location.hash;
     if (hash && hash.startsWith("#comment-")) {
       const targetId = hash.replace("#comment-", "");
-      setHighlightedId(targetId);
-      const timer = setTimeout(() => setHighlightedId(null), 5000);
-      return () => clearTimeout(timer);
+      const startTimer = setTimeout(() => setHighlightedId(targetId), 0);
+      const clearTimer = setTimeout(() => setHighlightedId(null), 5000);
+      return () => {
+        clearTimeout(startTimer);
+        clearTimeout(clearTimer);
+      };
     }
   }, []);
 
@@ -272,11 +281,10 @@ export default function CommentsThreadList({
       return;
     }
 
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === reviewId ? { ...item, comment: editReviewText.trim() } : item
-      )
-    );
+    setEditedReviewComments((prev) => ({
+      ...prev,
+      [reviewId]: editReviewText.trim(),
+    }));
     setEditingReviewId(null);
     setEditedReviewNotices((prev) => ({ ...prev, [reviewId]: true }));
     toast.success("Commentaire modifié ! Il sera republié après validation par l'administration.");
@@ -299,7 +307,7 @@ export default function CommentsThreadList({
       return;
     }
 
-    setItems((prev) => prev.filter((item) => item.id !== rev.id));
+    setDeletedReviewIds((prev) => ({ ...prev, [rev.id]: true }));
     window.dispatchEvent(new Event("actumoto-notifications-updated"));
     toast.success("Commentaire supprimé.");
     router.refresh();
@@ -312,11 +320,7 @@ export default function CommentsThreadList({
     setEditReplyText(reply.comment);
   };
 
-  const handleSaveEditReply = async (
-    e: React.FormEvent,
-    reviewId: string,
-    replyId: string
-  ) => {
+  const handleSaveEditReply = async (e: React.FormEvent, replyId: string) => {
     e.preventDefault();
     if (editReplyText.trim().length < 2) {
       toast.error("Votre réponse doit contenir au moins 2 caractères.");
@@ -331,25 +335,17 @@ export default function CommentsThreadList({
       return;
     }
 
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === reviewId
-          ? {
-              ...item,
-              replies: (item.replies || []).map((r) =>
-                r.id === replyId ? { ...r, comment: editReplyText.trim() } : r
-              ),
-            }
-          : item
-      )
-    );
+    setEditedReplyComments((prev) => ({
+      ...prev,
+      [replyId]: editReplyText.trim(),
+    }));
     setEditingReplyId(null);
     setEditedReplyNotices((prev) => ({ ...prev, [replyId]: true }));
     toast.success("Réponse modifiée ! Elle sera republiée après validation par l'administration.");
     router.refresh();
   };
 
-  const handleDeleteReply = async (reviewId: string, replyId: string) => {
+  const handleDeleteReply = async (replyId: string) => {
     const confirmed = await confirmWithToast(
       "Êtes-vous sûr de vouloir supprimer cette réponse ?",
       `confirm-delete-reply-${replyId}`
@@ -365,16 +361,7 @@ export default function CommentsThreadList({
       return;
     }
 
-    setItems((prev) =>
-      prev.map((item) =>
-        item.id === reviewId
-          ? {
-              ...item,
-              replies: (item.replies || []).filter((r) => r.id !== replyId),
-            }
-          : item
-      )
-    );
+    setDeletedReplyIds((prev) => ({ ...prev, [replyId]: true }));
     window.dispatchEvent(new Event("actumoto-notifications-updated"));
     toast.success("Réponse supprimée.");
     router.refresh();
@@ -753,7 +740,7 @@ export default function CommentsThreadList({
 
                       {isEditingThisReply ? (
                         <form
-                          onSubmit={(e) => handleSaveEditReply(e, rev.id, reply.id)}
+                          onSubmit={(e) => handleSaveEditReply(e, reply.id)}
                           style={{ marginTop: "0.4rem" }}
                         >
                           <textarea
@@ -902,7 +889,7 @@ export default function CommentsThreadList({
 
                               <button
                                 type="button"
-                                onClick={() => handleDeleteReply(rev.id, reply.id)}
+                                onClick={() => handleDeleteReply(reply.id)}
                                 disabled={deletingReplyId === reply.id}
                                 style={{
                                   display: "inline-flex",
