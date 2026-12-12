@@ -17,6 +17,7 @@ export default function DetailReviewSection({
   const [hoverRating, setHoverRating] = useState(0);
   const [review, setReview] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [wasAutoApproved, setWasAutoApproved] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
@@ -44,7 +45,12 @@ export default function DetailReviewSection({
     if (res?.error) {
       toast.error(res.error);
     } else {
+      setWasAutoApproved(Boolean((res as any)?.autoApproved));
       setIsSubmitted(true);
+      if ((res as any)?.autoApproved) {
+        toast.success("Votre commentaire a été publié immédiatement !");
+        router.refresh();
+      }
     }
   };
 
@@ -64,7 +70,9 @@ export default function DetailReviewSection({
             <span style={{ fontSize: "2rem", display: "block", marginBottom: "0.5rem" }}>✅</span>
             <strong>Merci pour votre commentaire !</strong>
             <p style={{ marginTop: "0.5rem" }}>
-              Votre commentaire a été envoyé et sera visible publiquement après validation par l&apos;administration.
+              {wasAutoApproved
+                ? "Votre commentaire a été publié immédiatement."
+                : "Votre commentaire a été envoyé et sera visible publiquement après validation par l'administration."}
             </p>
             <button
               type="button"

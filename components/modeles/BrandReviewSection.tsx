@@ -14,6 +14,7 @@ interface BrandReviewSectionProps {
   brandName: string;
   isLoggedIn: boolean;
   currentUserId?: string | null;
+  isAdmin?: boolean;
   approvedReviews: BrandReviewItem[];
 }
 
@@ -22,12 +23,14 @@ export default function BrandReviewSection({
   brandName,
   isLoggedIn,
   currentUserId,
+  isAdmin = false,
   approvedReviews,
 }: BrandReviewSectionProps) {
   const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
   const [comment, setComment] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [wasAutoApproved, setWasAutoApproved] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
@@ -55,8 +58,15 @@ export default function BrandReviewSection({
     if (res?.error) {
       toast.error(res.error);
     } else {
+      const autoApproved = Boolean((res as any)?.autoApproved);
+      setWasAutoApproved(autoApproved);
       setIsSubmitted(true);
-      toast.success("Votre commentaire a été soumis avec succès.");
+      if (autoApproved) {
+        toast.success("Votre commentaire a été publié immédiatement !");
+        router.refresh();
+      } else {
+        toast.success("Votre commentaire a été soumis avec succès.");
+      }
     }
   };
 
@@ -77,7 +87,9 @@ export default function BrandReviewSection({
             <span style={{ fontSize: "2rem", display: "block", marginBottom: "0.5rem" }}>✅</span>
             <strong style={{ fontSize: "1.1rem" }}>Merci pour votre avis sur {brandName} !</strong>
             <p style={{ marginTop: "0.5rem", color: "#047857" }}>
-              Votre commentaire a été envoyé et sera visible publiquement après validation par l&apos;administrateur.
+              {wasAutoApproved
+                ? "Votre commentaire a été publié immédiatement."
+                : "Votre commentaire a été envoyé et sera visible publiquement après validation par l'administrateur."}
             </p>
             <button
               type="button"
@@ -233,6 +245,7 @@ export default function BrandReviewSection({
           comments={approvedReviews}
           isLoggedIn={isLoggedIn}
           currentUserId={currentUserId}
+          isAdmin={isAdmin}
           emptyMessage={`Aucun commentaire pour le moment. Soyez le premier à donner votre avis sur ${brandName} !`}
         />
       </div>

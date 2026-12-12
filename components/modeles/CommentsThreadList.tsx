@@ -42,6 +42,7 @@ interface CommentsThreadListProps {
   comments: ThreadCommentItem[];
   isLoggedIn: boolean;
   currentUserId?: string | null;
+  isAdmin?: boolean;
   emptyMessage: string;
 }
 
@@ -148,6 +149,7 @@ export default function CommentsThreadList({
   comments,
   isLoggedIn,
   currentUserId = null,
+  isAdmin = false,
   emptyMessage,
 }: CommentsThreadListProps) {
   const router = useRouter();
@@ -253,10 +255,17 @@ export default function CommentsThreadList({
       return;
     }
 
-    toast.success("Réponse envoyée ! Elle sera visible après confirmation de l'administration.");
-    setSubmittedThreads((prev) => ({ ...prev, [reviewId]: true }));
-    setActiveReplyTarget(null);
-    setReplyText("");
+    if ((res as any)?.autoApproved) {
+      toast.success("Réponse publiée !");
+      setActiveReplyTarget(null);
+      setReplyText("");
+      router.refresh();
+    } else {
+      toast.success("Réponse envoyée ! Elle sera visible après confirmation de l'administration.");
+      setSubmittedThreads((prev) => ({ ...prev, [reviewId]: true }));
+      setActiveReplyTarget(null);
+      setReplyText("");
+    }
   };
 
   const handleStartEditReview = (rev: ThreadCommentItem) => {
@@ -286,8 +295,12 @@ export default function CommentsThreadList({
       [reviewId]: editReviewText.trim(),
     }));
     setEditingReviewId(null);
-    setEditedReviewNotices((prev) => ({ ...prev, [reviewId]: true }));
-    toast.success("Commentaire modifié ! Il sera republié après validation par l'administration.");
+    if ((res as any)?.autoApproved) {
+      toast.success("Commentaire modifié et publié !");
+    } else {
+      setEditedReviewNotices((prev) => ({ ...prev, [reviewId]: true }));
+      toast.success("Commentaire modifié ! Il sera republié après validation par l'administration.");
+    }
     router.refresh();
   };
 
@@ -340,8 +353,12 @@ export default function CommentsThreadList({
       [replyId]: editReplyText.trim(),
     }));
     setEditingReplyId(null);
-    setEditedReplyNotices((prev) => ({ ...prev, [replyId]: true }));
-    toast.success("Réponse modifiée ! Elle sera republiée après validation par l'administration.");
+    if ((res as any)?.autoApproved) {
+      toast.success("Réponse modifiée et publiée !");
+    } else {
+      setEditedReplyNotices((prev) => ({ ...prev, [replyId]: true }));
+      toast.success("Réponse modifiée ! Elle sera republiée après validation par l'administration.");
+    }
     router.refresh();
   };
 
@@ -501,7 +518,9 @@ export default function CommentsThreadList({
                   }}
                 >
                   <span style={{ fontSize: "0.75rem", color: "#6b7280" }}>
-                    La modification devra être confirmée par l&apos;administration
+                    {isAdmin
+                      ? "Publication immédiate (Admin)"
+                      : "La modification devra être confirmée par l'administration"}
                   </span>
                   <div style={{ display: "flex", gap: "0.5rem" }}>
                     <button
@@ -1008,7 +1027,9 @@ export default function CommentsThreadList({
                   }}
                 >
                   <span style={{ fontSize: "0.75rem", color: "#6b7280" }}>
-                    Publiée après validation par l&apos;administration
+                    {isAdmin
+                      ? "Publication immédiate (Admin)"
+                      : "Publiée après validation par l'administration"}
                   </span>
                   <div style={{ display: "flex", gap: "0.5rem" }}>
                     <button

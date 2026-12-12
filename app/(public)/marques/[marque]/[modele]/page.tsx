@@ -128,6 +128,7 @@ export default async function ModelDetailPage({
   const initialIsFavorite = await checkFavorite(model.id);
 
   const currentUserId = session?.user?.id || null;
+  const isAdmin = session?.user?.role === "ADMIN";
   const userRatingRow = currentUserId
     ? await prisma.review.findFirst({
         where: { userId: currentUserId, modelId: model.id, rating: { gt: 0 } },
@@ -446,6 +447,7 @@ export default async function ModelDetailPage({
               comments={commentReviews}
               isLoggedIn={isLoggedIn}
               currentUserId={currentUserId}
+              isAdmin={isAdmin}
               emptyMessage="Aucun commentaire pour le moment."
             />
           </div>

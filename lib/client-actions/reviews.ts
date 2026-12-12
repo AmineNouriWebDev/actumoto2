@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { notifyAdminNewComment } from "@/lib/n8n";
+import { notifyReplyRecipients } from "@/lib/reply-notifications";
 
 async function getTargetInfoForReview(review: {
   modelId: string | null;
@@ -35,6 +36,7 @@ export async function addReview(modelId: string, rating: number, comment: string
   const session = await auth();
   if (!session?.user?.id) return { error: "Vous devez être connecté pour laisser un avis." };
 
+  const isAdmin = session.user.role === "ADMIN";
   if (rating < 0 || rating > 5) return { error: "La note doit être entre 0 et 5." };
 
   const trimmedComment = comment.trim();
@@ -68,36 +70,38 @@ export async function addReview(modelId: string, rating: number, comment: string
       });
     }
   } else {
-    // Nouveau commentaire : permet de publier plusieurs commentaires après validation admin
+    // Nouveau commentaire : publié immédiatement si Admin, sinon en attente de validation admin
     await prisma.review.create({
       data: {
         userId: session.user.id,
         modelId,
         rating,
         comment: trimmedComment,
-        isApproved: false,
+        isApproved: isAdmin,
       },
     });
 
-    try {
-      const [targetInfo, user] = await Promise.all([
-        getTargetInfoForReview({ modelId, brandId: null }),
-        prisma.user.findUnique({
-          where: { id: session.user.id },
-          select: { name: true, email: true },
-        }),
-      ]);
+    if (!isAdmin) {
+      try {
+        const [targetInfo, user] = await Promise.all([
+          getTargetInfoForReview({ modelId, brandId: null }),
+          prisma.user.findUnique({
+            where: { id: session.user.id },
+            select: { name: true, email: true },
+          }),
+        ]);
 
-      notifyAdminNewComment({
-        authorName: user?.name || session.user.name || "Client",
-        authorEmail: user?.email || session.user.email || "",
-        targetType: targetInfo.targetType,
-        targetName: targetInfo.targetName,
-        rating,
-        comment: trimmedComment,
-      }).catch((err) => console.error("Notification n8n error:", err));
-    } catch (notifErr) {
-      console.error("Failed to prepare comment notification:", notifErr);
+        notifyAdminNewComment({
+          authorName: user?.name || session.user.name || "Client",
+          authorEmail: user?.email || session.user.email || "",
+          targetType: targetInfo.targetType,
+          targetName: targetInfo.targetName,
+          rating,
+          comment: trimmedComment,
+        }).catch((err) => console.error("Notification n8n error:", err));
+      } catch (notifErr) {
+        console.error("Failed to prepare comment notification:", notifErr);
+      }
     }
   }
 
@@ -106,13 +110,14 @@ export async function addReview(modelId: string, rating: number, comment: string
   revalidatePath("/marques", "layout");
   revalidatePath("/admin/commentaires");
   revalidatePath("/admin", "layout");
-  return { success: true };
+  return { success: true, autoApproved: isAdmin || trimmedComment.length === 0 };
 }
 
 export async function addBrandReview(brandId: string, rating: number, comment: string) {
   const session = await auth();
   if (!session?.user?.id) return { error: "Vous devez être connecté pour laisser un avis." };
 
+  const isAdmin = session.user.role === "ADMIN";
   if (rating < 0 || rating > 5) return { error: "La note doit être entre 0 et 5." };
 
   const trimmedComment = comment.trim();
@@ -151,29 +156,31 @@ export async function addBrandReview(brandId: string, rating: number, comment: s
         brandId,
         rating,
         comment: trimmedComment,
-        isApproved: false,
+        isApproved: isAdmin,
       },
     });
 
-    try {
-      const [targetInfo, user] = await Promise.all([
-        getTargetInfoForReview({ modelId: null, brandId }),
-        prisma.user.findUnique({
-          where: { id: session.user.id },
-          select: { name: true, email: true },
-        }),
-      ]);
+    if (!isAdmin) {
+      try {
+        const [targetInfo, user] = await Promise.all([
+          getTargetInfoForReview({ modelId: null, brandId }),
+          prisma.user.findUnique({
+            where: { id: session.user.id },
+            select: { name: true, email: true },
+          }),
+        ]);
 
-      notifyAdminNewComment({
-        authorName: user?.name || session.user.name || "Client",
-        authorEmail: user?.email || session.user.email || "",
-        targetType: targetInfo.targetType,
-        targetName: targetInfo.targetName,
-        rating,
-        comment: trimmedComment,
-      }).catch((err) => console.error("Notification n8n error:", err));
-    } catch (notifErr) {
-      console.error("Failed to prepare brand comment notification:", notifErr);
+        notifyAdminNewComment({
+          authorName: user?.name || session.user.name || "Client",
+          authorEmail: user?.email || session.user.email || "",
+          targetType: targetInfo.targetType,
+          targetName: targetInfo.targetName,
+          rating,
+          comment: trimmedComment,
+        }).catch((err) => console.error("Notification n8n error:", err));
+      } catch (notifErr) {
+        console.error("Failed to prepare brand comment notification:", notifErr);
+      }
     }
   }
 
@@ -182,7 +189,7 @@ export async function addBrandReview(brandId: string, rating: number, comment: s
   revalidatePath("/admin/commentaires");
   revalidatePath("/admin", "layout");
   revalidatePath("/marques", "layout");
-  return { success: true };
+  return { success: true, autoApproved: isAdmin || trimmedComment.length === 0 };
 }
 
 export async function rateModel(modelId: string, rating: number) {
@@ -259,41 +266,45 @@ export async function updateMyReview(reviewId: string, comment: string) {
     return { error: "Commentaire introuvable ou non autorisé." };
   }
 
+  const isAdmin = session.user.role === "ADMIN";
+
   await prisma.review.update({
     where: { id: reviewId },
     data: {
       comment: trimmedComment,
-      isApproved: false,
+      isApproved: isAdmin,
     },
   });
 
-  try {
-    const [targetInfo, user] = await Promise.all([
-      getTargetInfoForReview({ modelId: existing.modelId, brandId: existing.brandId }),
-      prisma.user.findUnique({
-        where: { id: session.user.id },
-        select: { name: true, email: true },
-      }),
-    ]);
+  if (!isAdmin) {
+    try {
+      const [targetInfo, user] = await Promise.all([
+        getTargetInfoForReview({ modelId: existing.modelId, brandId: existing.brandId }),
+        prisma.user.findUnique({
+          where: { id: session.user.id },
+          select: { name: true, email: true },
+        }),
+      ]);
 
-    notifyAdminNewComment({
-      authorName: user?.name || session.user.name || "Client",
-      authorEmail: user?.email || session.user.email || "",
-      targetType: targetInfo.targetType,
-      targetName: targetInfo.targetName,
-      rating: existing.rating,
-      comment: trimmedComment,
-      isEdited: true,
-    }).catch((err) => console.error("Notification n8n edit review error:", err));
-  } catch (err) {
-    console.error("Failed to prepare edited review notification:", err);
+      notifyAdminNewComment({
+        authorName: user?.name || session.user.name || "Client",
+        authorEmail: user?.email || session.user.email || "",
+        targetType: targetInfo.targetType,
+        targetName: targetInfo.targetName,
+        rating: existing.rating,
+        comment: trimmedComment,
+        isEdited: true,
+      }).catch((err) => console.error("Notification n8n edit review error:", err));
+    } catch (err) {
+      console.error("Failed to prepare edited review notification:", err);
+    }
   }
 
   revalidatePath("/marques", "layout");
   revalidatePath("/compte", "page");
   revalidatePath("/admin/commentaires");
   revalidatePath("/admin", "layout");
-  return { success: true };
+  return { success: true, autoApproved: isAdmin };
 }
 
 export async function deleteMyReview(reviewId: string) {
@@ -362,45 +373,49 @@ export async function updateMyReply(replyId: string, comment: string) {
     return { error: "Réponse introuvable ou non autorisée." };
   }
 
+  const isAdmin = session.user.role === "ADMIN";
+
   await prisma.reviewReply.update({
     where: { id: replyId },
     data: {
       comment: trimmedComment,
-      isApproved: false,
+      isApproved: isAdmin,
     },
   });
 
-  try {
-    const [targetInfo, user] = await Promise.all([
-      getTargetInfoForReview({
-        modelId: existing.review.modelId,
-        brandId: existing.review.brandId,
-      }),
-      prisma.user.findUnique({
-        where: { id: session.user.id },
-        select: { name: true, email: true },
-      }),
-    ]);
+  if (!isAdmin) {
+    try {
+      const [targetInfo, user] = await Promise.all([
+        getTargetInfoForReview({
+          modelId: existing.review.modelId,
+          brandId: existing.review.brandId,
+        }),
+        prisma.user.findUnique({
+          where: { id: session.user.id },
+          select: { name: true, email: true },
+        }),
+      ]);
 
-    notifyAdminNewComment({
-      authorName: user?.name || session.user.name || "Client",
-      authorEmail: user?.email || session.user.email || "",
-      targetType: targetInfo.targetType,
-      targetName: targetInfo.targetName,
-      comment: trimmedComment,
-      isReply: true,
-      replyToName: existing.replyToName || existing.review.user.name || "Client",
-      isEdited: true,
-    }).catch((err) => console.error("Notification n8n edit reply error:", err));
-  } catch (err) {
-    console.error("Failed to prepare edited reply notification:", err);
+      notifyAdminNewComment({
+        authorName: user?.name || session.user.name || "Client",
+        authorEmail: user?.email || session.user.email || "",
+        targetType: targetInfo.targetType,
+        targetName: targetInfo.targetName,
+        comment: trimmedComment,
+        isReply: true,
+        replyToName: existing.replyToName || existing.review.user.name || "Client",
+        isEdited: true,
+      }).catch((err) => console.error("Notification n8n edit reply error:", err));
+    } catch (err) {
+      console.error("Failed to prepare edited reply notification:", err);
+    }
   }
 
   revalidatePath("/marques", "layout");
   revalidatePath("/compte", "page");
   revalidatePath("/admin/commentaires");
   revalidatePath("/admin", "layout");
-  return { success: true };
+  return { success: true, autoApproved: isAdmin };
 }
 
 export async function deleteMyReply(replyId: string) {
@@ -479,44 +494,53 @@ export async function addReviewReply(
     }
   }
 
-  await prisma.reviewReply.create({
+  const isAdmin = session.user.role === "ADMIN";
+
+  const createdReply = await prisma.reviewReply.create({
     data: {
       reviewId,
       userId: session.user.id,
       comment: trimmedComment,
       replyToUserId: resolvedReplyToUserId,
       replyToName: resolvedReplyToName,
-      isApproved: false,
+      isApproved: isAdmin,
     },
   });
 
-  try {
-    const author = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { name: true, email: true },
-    });
-    const targetType: "model" | "brand" = parentReview.model ? "model" : "brand";
-    const targetName = parentReview.model
-      ? `${parentReview.model.brand?.name || ""} ${parentReview.model.name}`.trim()
-      : parentReview.brand
-      ? `Marque ${parentReview.brand.name}`
-      : "Actumoto";
+  if (isAdmin) {
+    await notifyReplyRecipients(createdReply.id);
+    revalidatePath("/", "layout");
+    revalidatePath("/marques", "layout");
+    revalidatePath("/compte", "page");
+  } else {
+    try {
+      const author = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { name: true, email: true },
+      });
+      const targetType: "model" | "brand" = parentReview.model ? "model" : "brand";
+      const targetName = parentReview.model
+        ? `${parentReview.model.brand?.name || ""} ${parentReview.model.name}`.trim()
+        : parentReview.brand
+        ? `Marque ${parentReview.brand.name}`
+        : "Actumoto";
 
-    notifyAdminNewComment({
-      authorName: author?.name || session.user.name || "Client",
-      authorEmail: author?.email || session.user.email || "",
-      targetType,
-      targetName,
-      comment: trimmedComment,
-      isReply: true,
-      replyToName: resolvedReplyToName || parentReview.user.name || "Client",
-    }).catch((err) => console.error("Notification n8n reply error:", err));
-  } catch (err) {
-    console.error("Failed to prepare reply admin notification:", err);
+      notifyAdminNewComment({
+        authorName: author?.name || session.user.name || "Client",
+        authorEmail: author?.email || session.user.email || "",
+        targetType,
+        targetName,
+        comment: trimmedComment,
+        isReply: true,
+        replyToName: resolvedReplyToName || parentReview.user.name || "Client",
+      }).catch((err) => console.error("Notification n8n reply error:", err));
+    } catch (err) {
+      console.error("Failed to prepare reply admin notification:", err);
+    }
   }
 
   revalidatePath("/admin/commentaires");
   revalidatePath("/admin", "layout");
-  return { success: true };
+  return { success: true, autoApproved: isAdmin };
 }
 

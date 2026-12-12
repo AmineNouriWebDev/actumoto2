@@ -322,6 +322,7 @@ export default async function MarquePage({ params }: { params: Promise<{ marque:
             brandName={brandName}
             isLoggedIn={!!currentUserId}
             currentUserId={currentUserId || null}
+            isAdmin={session?.user?.role === "ADMIN"}
             approvedReviews={approvedBrandReviews}
           />
         </div>
