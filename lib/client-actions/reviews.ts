@@ -4,6 +4,33 @@ import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { notifyAdminNewComment } from "@/lib/n8n";
 
+async function getTargetInfoForReview(review: {
+  modelId: string | null;
+  brandId: string | null;
+}) {
+  if (review.modelId) {
+    const model = await prisma.model.findUnique({
+      where: { id: review.modelId },
+      include: { brand: { select: { name: true } } },
+    });
+    return {
+      targetType: "model" as const,
+      targetName: model ? `${model.brand?.name || ""} ${model.name}`.trim() : "Modèle",
+    };
+  }
+  if (review.brandId) {
+    const brand = await prisma.brand.findUnique({
+      where: { id: review.brandId },
+      select: { name: true },
+    });
+    return {
+      targetType: "brand" as const,
+      targetName: brand ? `Marque ${brand.name}` : "Marque",
+    };
+  }
+  return { targetType: "model" as const, targetName: "Actumoto" };
+}
+
 export async function addReview(modelId: string, rating: number, comment: string) {
   const session = await auth();
   if (!session?.user?.id) return { error: "Vous devez être connecté pour laisser un avis." };
@@ -11,49 +38,61 @@ export async function addReview(modelId: string, rating: number, comment: string
   if (rating < 0 || rating > 5) return { error: "La note doit être entre 0 et 5." };
 
   const trimmedComment = comment.trim();
-  const isApproved = trimmedComment.length === 0;
+  if (rating === 0 && !trimmedComment) {
+    return { error: "Veuillez laisser une note ou un commentaire." };
+  }
+  if (trimmedComment.length > 2000) {
+    return { error: "Votre commentaire ne doit pas dépasser 2000 caractères." };
+  }
 
-  await prisma.review.upsert({
-    where: {
-      userId_modelId: { userId: session.user.id, modelId }
-    },
-    update: {
-      rating,
-      comment: trimmedComment || null,
-      isApproved
-    },
-    create: {
-      userId: session.user.id,
-      modelId,
-      rating,
-      comment: trimmedComment || null,
-      isApproved
+  if (trimmedComment.length === 0) {
+    // Note seule : mise à jour de la note existante sans commentaire si présente, sinon création
+    const existingRating = await prisma.review.findFirst({
+      where: { userId: session.user.id, modelId, comment: null },
+      orderBy: { createdAt: "desc" },
+    });
+    if (existingRating) {
+      await prisma.review.update({
+        where: { id: existingRating.id },
+        data: { rating, isApproved: true },
+      });
+    } else {
+      await prisma.review.create({
+        data: {
+          userId: session.user.id,
+          modelId,
+          rating,
+          comment: null,
+          isApproved: true,
+        },
+      });
     }
-  });
+  } else {
+    // Nouveau commentaire : permet de publier plusieurs commentaires après validation admin
+    await prisma.review.create({
+      data: {
+        userId: session.user.id,
+        modelId,
+        rating,
+        comment: trimmedComment,
+        isApproved: false,
+      },
+    });
 
-  // Notifier l'administrateur via n8n/Telegram dès qu'un commentaire est en attente de validation
-  if (trimmedComment.length > 0) {
     try {
-      const [model, user] = await Promise.all([
-        prisma.model.findUnique({
-          where: { id: modelId },
-          include: { brand: { select: { name: true } } },
-        }),
+      const [targetInfo, user] = await Promise.all([
+        getTargetInfoForReview({ modelId, brandId: null }),
         prisma.user.findUnique({
           where: { id: session.user.id },
           select: { name: true, email: true },
         }),
       ]);
 
-      const targetName = model ? `${model.brand?.name || ""} ${model.name}`.trim() : "Modèle";
-      const authorName = user?.name || session.user.name || "Client";
-      const authorEmail = user?.email || session.user.email || "";
-
       notifyAdminNewComment({
-        authorName,
-        authorEmail,
-        targetType: "model",
-        targetName,
+        authorName: user?.name || session.user.name || "Client",
+        authorEmail: user?.email || session.user.email || "",
+        targetType: targetInfo.targetType,
+        targetName: targetInfo.targetName,
         rating,
         comment: trimmedComment,
       }).catch((err) => console.error("Notification n8n error:", err));
@@ -65,6 +104,8 @@ export async function addReview(modelId: string, rating: number, comment: string
   revalidatePath("/", "layout");
   revalidatePath("/compte", "page");
   revalidatePath("/marques", "layout");
+  revalidatePath("/admin/commentaires");
+  revalidatePath("/admin", "layout");
   return { success: true };
 }
 
@@ -78,50 +119,56 @@ export async function addBrandReview(brandId: string, rating: number, comment: s
   if (rating === 0 && !trimmedComment) {
     return { error: "Veuillez laisser une note ou un commentaire." };
   }
+  if (trimmedComment.length > 2000) {
+    return { error: "Votre commentaire ne doit pas dépasser 2000 caractères." };
+  }
 
-  const isApproved = trimmedComment.length === 0;
-
-  await prisma.review.upsert({
-    where: {
-      userId_brandId: { userId: session.user.id, brandId }
-    },
-    update: {
-      rating,
-      comment: trimmedComment || null,
-      isApproved
-    },
-    create: {
-      userId: session.user.id,
-      brandId,
-      rating,
-      comment: trimmedComment || null,
-      isApproved
+  if (trimmedComment.length === 0) {
+    const existingRating = await prisma.review.findFirst({
+      where: { userId: session.user.id, brandId, comment: null },
+      orderBy: { createdAt: "desc" },
+    });
+    if (existingRating) {
+      await prisma.review.update({
+        where: { id: existingRating.id },
+        data: { rating, isApproved: true },
+      });
+    } else {
+      await prisma.review.create({
+        data: {
+          userId: session.user.id,
+          brandId,
+          rating,
+          comment: null,
+          isApproved: true,
+        },
+      });
     }
-  });
+  } else {
+    await prisma.review.create({
+      data: {
+        userId: session.user.id,
+        brandId,
+        rating,
+        comment: trimmedComment,
+        isApproved: false,
+      },
+    });
 
-  // Notifier l'administrateur via n8n/Telegram dès qu'un commentaire est en attente de validation
-  if (trimmedComment.length > 0) {
     try {
-      const [brand, user] = await Promise.all([
-        prisma.brand.findUnique({
-          where: { id: brandId },
-          select: { name: true },
-        }),
+      const [targetInfo, user] = await Promise.all([
+        getTargetInfoForReview({ modelId: null, brandId }),
         prisma.user.findUnique({
           where: { id: session.user.id },
           select: { name: true, email: true },
         }),
       ]);
 
-      const targetName = brand ? `Marque ${brand.name}` : "Marque";
-      const authorName = user?.name || session.user.name || "Client";
-      const authorEmail = user?.email || session.user.email || "";
-
       notifyAdminNewComment({
-        authorName,
-        authorEmail,
-        targetType: "brand",
-        targetName,
+        authorName: user?.name || session.user.name || "Client",
+        authorEmail: user?.email || session.user.email || "",
+        targetType: targetInfo.targetType,
+        targetName: targetInfo.targetName,
         rating,
         comment: trimmedComment,
       }).catch((err) => console.error("Notification n8n error:", err));
@@ -131,7 +178,9 @@ export async function addBrandReview(brandId: string, rating: number, comment: s
   }
 
   revalidatePath("/", "layout");
+  revalidatePath("/compte", "page");
   revalidatePath("/admin/commentaires");
+  revalidatePath("/admin", "layout");
   revalidatePath("/marques", "layout");
   return { success: true };
 }
@@ -142,10 +191,13 @@ export async function rateModel(modelId: string, rating: number) {
 
   if (rating < 1 || rating > 5) return { error: "La note doit être entre 1 et 5." };
 
-  const existing = await prisma.review.findUnique({
+  const existing = await prisma.review.findFirst({
     where: {
-      userId_modelId: { userId: session.user.id, modelId }
-    }
+      userId: session.user.id,
+      modelId,
+      rating: { gt: 0 },
+    },
+    orderBy: { createdAt: "desc" },
   });
 
   if (existing) {
@@ -153,9 +205,8 @@ export async function rateModel(modelId: string, rating: number) {
       where: { id: existing.id },
       data: {
         rating,
-        // If there was no comment, make sure it remains approved; if there was a comment, preserve its status
-        ...(existing.comment ? {} : { isApproved: true })
-      }
+        ...(existing.comment ? {} : { isApproved: true }),
+      },
     });
   } else {
     await prisma.review.create({
@@ -164,12 +215,11 @@ export async function rateModel(modelId: string, rating: number) {
         modelId,
         rating,
         comment: null,
-        isApproved: true
-      }
+        isApproved: true,
+      },
     });
   }
 
-  // Calculate fresh average and total ratings for this model
   const allApproved = await prisma.review.findMany({
     where: { modelId, isApproved: true, rating: { gt: 0 } },
     select: { rating: true },
@@ -184,6 +234,204 @@ export async function rateModel(modelId: string, rating: number) {
   revalidatePath("/compte", "page");
   revalidatePath("/marques", "layout");
   return { success: true, rating, averageRating, totalRatings };
+}
+
+export async function updateMyReview(reviewId: string, comment: string) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { error: "Vous devez être connecté pour modifier votre commentaire." };
+  }
+
+  const trimmedComment = comment.trim();
+  if (trimmedComment.length < 2) {
+    return { error: "Votre commentaire doit contenir au moins 2 caractères." };
+  }
+  if (trimmedComment.length > 2000) {
+    return { error: "Votre commentaire ne doit pas dépasser 2000 caractères." };
+  }
+
+  const existing = await prisma.review.findUnique({
+    where: { id: reviewId },
+    select: { id: true, userId: true, modelId: true, brandId: true, rating: true },
+  });
+
+  if (!existing || existing.userId !== session.user.id) {
+    return { error: "Commentaire introuvable ou non autorisé." };
+  }
+
+  await prisma.review.update({
+    where: { id: reviewId },
+    data: {
+      comment: trimmedComment,
+      isApproved: false,
+    },
+  });
+
+  try {
+    const [targetInfo, user] = await Promise.all([
+      getTargetInfoForReview({ modelId: existing.modelId, brandId: existing.brandId }),
+      prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { name: true, email: true },
+      }),
+    ]);
+
+    notifyAdminNewComment({
+      authorName: user?.name || session.user.name || "Client",
+      authorEmail: user?.email || session.user.email || "",
+      targetType: targetInfo.targetType,
+      targetName: targetInfo.targetName,
+      rating: existing.rating,
+      comment: trimmedComment,
+      isEdited: true,
+    }).catch((err) => console.error("Notification n8n edit review error:", err));
+  } catch (err) {
+    console.error("Failed to prepare edited review notification:", err);
+  }
+
+  revalidatePath("/marques", "layout");
+  revalidatePath("/compte", "page");
+  revalidatePath("/admin/commentaires");
+  revalidatePath("/admin", "layout");
+  return { success: true };
+}
+
+export async function deleteMyReview(reviewId: string) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { error: "Vous devez être connecté pour supprimer votre commentaire." };
+  }
+
+  const existing = await prisma.review.findUnique({
+    where: { id: reviewId },
+    include: {
+      replies: { select: { id: true } },
+    },
+  });
+
+  if (!existing || existing.userId !== session.user.id) {
+    return { error: "Commentaire introuvable ou non autorisé." };
+  }
+
+  const replyIds = existing.replies.map((r) => r.id);
+  if (replyIds.length > 0) {
+    await prisma.userNotification.deleteMany({
+      where: { replyId: { in: replyIds } },
+    });
+  }
+
+  // Supprime aussi les éventuelles notifications pointant vers l'ancre du commentaire supprimé
+  await prisma.userNotification.deleteMany({
+    where: { link: { endsWith: `#comment-${reviewId}` } },
+  });
+
+  await prisma.review.delete({
+    where: { id: reviewId },
+  });
+
+  revalidatePath("/", "layout");
+  revalidatePath("/marques", "layout");
+  revalidatePath("/compte", "page");
+  revalidatePath("/admin/commentaires");
+  revalidatePath("/admin", "layout");
+  return { success: true };
+}
+
+export async function updateMyReply(replyId: string, comment: string) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { error: "Vous devez être connecté pour modifier votre réponse." };
+  }
+
+  const trimmedComment = comment.trim();
+  if (trimmedComment.length < 2) {
+    return { error: "Votre réponse doit contenir au moins 2 caractères." };
+  }
+  if (trimmedComment.length > 2000) {
+    return { error: "Votre réponse ne doit pas dépasser 2000 caractères." };
+  }
+
+  const existing = await prisma.reviewReply.findUnique({
+    where: { id: replyId },
+    include: {
+      review: { select: { modelId: true, brandId: true, user: { select: { name: true } } } },
+    },
+  });
+
+  if (!existing || existing.userId !== session.user.id) {
+    return { error: "Réponse introuvable ou non autorisée." };
+  }
+
+  await prisma.reviewReply.update({
+    where: { id: replyId },
+    data: {
+      comment: trimmedComment,
+      isApproved: false,
+    },
+  });
+
+  try {
+    const [targetInfo, user] = await Promise.all([
+      getTargetInfoForReview({
+        modelId: existing.review.modelId,
+        brandId: existing.review.brandId,
+      }),
+      prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { name: true, email: true },
+      }),
+    ]);
+
+    notifyAdminNewComment({
+      authorName: user?.name || session.user.name || "Client",
+      authorEmail: user?.email || session.user.email || "",
+      targetType: targetInfo.targetType,
+      targetName: targetInfo.targetName,
+      comment: trimmedComment,
+      isReply: true,
+      replyToName: existing.replyToName || existing.review.user.name || "Client",
+      isEdited: true,
+    }).catch((err) => console.error("Notification n8n edit reply error:", err));
+  } catch (err) {
+    console.error("Failed to prepare edited reply notification:", err);
+  }
+
+  revalidatePath("/marques", "layout");
+  revalidatePath("/compte", "page");
+  revalidatePath("/admin/commentaires");
+  revalidatePath("/admin", "layout");
+  return { success: true };
+}
+
+export async function deleteMyReply(replyId: string) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { error: "Vous devez être connecté pour supprimer votre réponse." };
+  }
+
+  const existing = await prisma.reviewReply.findUnique({
+    where: { id: replyId },
+    select: { id: true, userId: true },
+  });
+
+  if (!existing || existing.userId !== session.user.id) {
+    return { error: "Réponse introuvable ou non autorisée." };
+  }
+
+  await prisma.userNotification.deleteMany({
+    where: { replyId },
+  });
+
+  await prisma.reviewReply.delete({
+    where: { id: replyId },
+  });
+
+  revalidatePath("/", "layout");
+  revalidatePath("/marques", "layout");
+  revalidatePath("/compte", "page");
+  revalidatePath("/admin/commentaires");
+  revalidatePath("/admin", "layout");
+  return { success: true };
 }
 
 export async function addReviewReply(

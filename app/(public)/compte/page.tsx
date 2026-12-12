@@ -149,6 +149,25 @@ export default async function ClientDashboardPage() {
                           {targetTitle}
                         </Link>
                         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                          {review.comment && (
+                            <span
+                              style={{
+                                fontSize: "0.75rem",
+                                fontWeight: 700,
+                                padding: "0.2rem 0.6rem",
+                                borderRadius: "999px",
+                                background: review.isApproved
+                                  ? "rgba(16, 185, 129, 0.14)"
+                                  : "rgba(245, 158, 11, 0.16)",
+                                color: review.isApproved ? "#34d399" : "#fbbf24",
+                                border: review.isApproved
+                                  ? "1px solid rgba(16, 185, 129, 0.3)"
+                                  : "1px solid rgba(245, 158, 11, 0.35)",
+                              }}
+                            >
+                              {review.isApproved ? "✅ Publié" : "⏳ En attente de validation"}
+                            </span>
+                          )}
                           {(review as any)._count?.replies > 0 && (
                             <Link
                               href={`${reviewHref}#comment-${review.id}`}

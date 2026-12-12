@@ -123,28 +123,20 @@ export default async function MarquePage({ params }: { params: Promise<{ marque:
     (b: any) => b.position === "BOTTOM" || b.position === "BOTH"
   );
 
-  const [approvedBrandReviews, existingUserBrandReview] = await Promise.all([
-    prisma.review.findMany({
-      where: { brandId: brand.id, isApproved: true },
-      include: {
-        user: { select: { id: true, name: true, role: true } },
-        replies: {
-          where: { isApproved: true },
-          include: {
-            user: { select: { id: true, name: true, role: true } },
-          },
-          orderBy: { createdAt: "asc" },
+  const approvedBrandReviews = await prisma.review.findMany({
+    where: { brandId: brand.id, isApproved: true },
+    include: {
+      user: { select: { id: true, name: true, role: true } },
+      replies: {
+        where: { isApproved: true },
+        include: {
+          user: { select: { id: true, name: true, role: true } },
         },
+        orderBy: { createdAt: "asc" },
       },
-      orderBy: { createdAt: "desc" },
-    }),
-    currentUserId
-      ? prisma.review.findUnique({
-          where: { userId_brandId: { userId: currentUserId, brandId: brand.id } },
-          select: { rating: true, comment: true },
-        })
-      : null,
-  ]);
+    },
+    orderBy: { createdAt: "desc" },
+  });
 
   // Map to match the structure expected by ModelCard
   const models = brand.models.map((m) => {
@@ -155,7 +147,7 @@ export default async function MarquePage({ params }: { params: Promise<{ marque:
         ? validRatings.reduce((acc, curr) => acc + curr.rating, 0) / totalRatings
         : 0;
     const userReview = currentUserId
-      ? m.reviews.find((r) => r.userId === currentUserId)
+      ? m.reviews.find((r) => r.userId === currentUserId && r.rating > 0)
       : null;
     const isFavorite = currentUserId
       ? Boolean((m as any).favorites && (m as any).favorites.length > 0)
@@ -329,7 +321,7 @@ export default async function MarquePage({ params }: { params: Promise<{ marque:
             brandId={brand.id}
             brandName={brandName}
             isLoggedIn={!!currentUserId}
-            existingReview={existingUserBrandReview}
+            currentUserId={currentUserId || null}
             approvedReviews={approvedBrandReviews}
           />
         </div>

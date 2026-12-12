@@ -127,10 +127,14 @@ export default async function ModelDetailPage({
   const isLoggedIn = !!session?.user;
   const initialIsFavorite = await checkFavorite(model.id);
 
-  const existingReview = session?.user?.id ? await prisma.review.findUnique({
-    where: { userId_modelId: { userId: session.user.id, modelId: model.id } },
-    select: { rating: true, comment: true }
-  }) : null;
+  const currentUserId = session?.user?.id || null;
+  const userRatingRow = currentUserId
+    ? await prisma.review.findFirst({
+        where: { userId: currentUserId, modelId: model.id, rating: { gt: 0 } },
+        orderBy: { createdAt: "desc" },
+        select: { rating: true },
+      })
+    : null;
 
   const validRatings = model.reviews.filter((r) => r.rating > 0);
   const totalRatings = validRatings.length;
@@ -354,7 +358,7 @@ export default async function ModelDetailPage({
                 modelPrice={model.price}
                 mainImage={model.images[0]?.url || ""}
                 initialIsFavorite={initialIsFavorite}
-                initialUserRating={existingReview?.rating || 0}
+                initialUserRating={userRatingRow?.rating || 0}
                 initialAverageRating={averageRating}
                 initialTotalRatings={totalRatings}
                 isLoggedIn={isLoggedIn}
@@ -432,7 +436,7 @@ export default async function ModelDetailPage({
         )}
 
         {/* Section Avis / Notation */}
-        <DetailReviewSection modelId={model.id} isLoggedIn={isLoggedIn} existingReview={existingReview} />
+        <DetailReviewSection modelId={model.id} isLoggedIn={isLoggedIn} />
 
         {/* Section commentaires */}
         <div className="max-w-[1200px] mx-auto px-4 mt-6 mb-12">
@@ -441,6 +445,7 @@ export default async function ModelDetailPage({
             <CommentsThreadList
               comments={commentReviews}
               isLoggedIn={isLoggedIn}
+              currentUserId={currentUserId}
               emptyMessage="Aucun commentaire pour le moment."
             />
           </div>

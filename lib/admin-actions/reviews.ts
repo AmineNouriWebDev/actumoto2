@@ -23,13 +23,31 @@ export async function deleteReview(id: string) {
   const session = await auth();
   if (session?.user?.role !== "ADMIN") return { error: "Non autorisé" };
 
-  await prisma.review.delete({
+  const existing = await prisma.review.findUnique({
     where: { id },
+    include: { replies: { select: { id: true } } },
   });
 
+  if (existing) {
+    const replyIds = existing.replies.map((r) => r.id);
+    if (replyIds.length > 0) {
+      await prisma.userNotification.deleteMany({
+        where: { replyId: { in: replyIds } },
+      });
+    }
+    await prisma.userNotification.deleteMany({
+      where: { link: { endsWith: `#comment-${id}` } },
+    });
+    await prisma.review.delete({
+      where: { id },
+    });
+  }
+
+  revalidatePath("/", "layout");
   revalidatePath("/admin/commentaires");
   revalidatePath("/admin", "layout");
   revalidatePath("/marques", "layout");
+  revalidatePath("/compte", "page");
   return { success: true };
 }
 

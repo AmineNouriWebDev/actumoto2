@@ -337,8 +337,10 @@ model Review {
   brand   Brand?        @relation(fields: [brandId], references: [id], onDelete: Cascade)
   replies ReviewReply[]
 
-  @@unique([userId, modelId])
-  @@unique([userId, brandId])
+  @@index([userId, modelId])
+  @@index([userId, brandId])
+  @@index([modelId, isApproved, createdAt])
+  @@index([brandId, isApproved, createdAt])
 }
 
 model ReviewReply {

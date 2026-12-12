@@ -6,12 +6,18 @@ import Link from "next/link";
 import { addReview } from "@/lib/client-actions/reviews";
 import { toast } from "react-toastify";
 
-export default function DetailReviewSection({ modelId, isLoggedIn, existingReview }: { modelId: string, isLoggedIn: boolean, existingReview?: { rating: number, comment: string | null } | null }) {
-  const [rating, setRating] = useState(existingReview?.rating || 0);
+export default function DetailReviewSection({
+  modelId,
+  isLoggedIn,
+}: {
+  modelId: string;
+  isLoggedIn: boolean;
+}) {
+  const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
-  const [review, setReview] = useState(existingReview?.comment || "");
+  const [review, setReview] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [isLoading, setIsLoading] = useState(false); 
+  const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -50,14 +56,37 @@ export default function DetailReviewSection({ modelId, isLoggedIn, existingRevie
     <div className="max-w-[1200px] mx-auto px-4 mt-8 mb-8">
       <div className="detail-card-section" style={{ background: "#f9fafb", border: "1px solid #e5e7eb" }}>
         <h3 className="detail-section-title">
-          {existingReview ? "✏️ Modifier votre avis sur cette moto" : "⭐ Donner votre avis sur cette moto"}
+          ⭐ Laisser un commentaire sur cette moto
         </h3>
         
         {isSubmitted ? (
           <div style={{ padding: "2rem", textAlign: "center", background: "#ecfdf5", borderRadius: "8px", color: "#065f46" }}>
             <span style={{ fontSize: "2rem", display: "block", marginBottom: "0.5rem" }}>✅</span>
-            <strong>Merci pour votre avis !</strong>
-            <p style={{ marginTop: "0.5rem" }}>Votre évaluation a été prise en compte.</p>
+            <strong>Merci pour votre commentaire !</strong>
+            <p style={{ marginTop: "0.5rem" }}>
+              Votre commentaire a été envoyé et sera visible publiquement après validation par l&apos;administration.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setReview("");
+                setRating(0);
+                setIsSubmitted(false);
+              }}
+              style={{
+                marginTop: "1rem",
+                background: "#065f46",
+                color: "#fff",
+                border: "none",
+                padding: "0.55rem 1.1rem",
+                borderRadius: "8px",
+                fontWeight: 600,
+                fontSize: "0.85rem",
+                cursor: "pointer",
+              }}
+            >
+              Écrire un autre commentaire
+            </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit}>
@@ -141,7 +170,7 @@ export default function DetailReviewSection({ modelId, isLoggedIn, existingRevie
                   opacity: isLoading ? 0.7 : 1
                 }}
               >
-                {isLoading ? "Envoi en cours..." : (existingReview ? "Modifier mon avis" : "Envoyer mon avis")}
+                {isLoading ? "Envoi en cours..." : "Publier mon commentaire"}
               </button>
             ) : (
               <button

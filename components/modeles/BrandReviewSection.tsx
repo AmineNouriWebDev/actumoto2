@@ -13,7 +13,7 @@ interface BrandReviewSectionProps {
   brandId: string;
   brandName: string;
   isLoggedIn: boolean;
-  existingReview?: { rating: number; comment: string | null } | null;
+  currentUserId?: string | null;
   approvedReviews: BrandReviewItem[];
 }
 
@@ -21,12 +21,12 @@ export default function BrandReviewSection({
   brandId,
   brandName,
   isLoggedIn,
-  existingReview,
+  currentUserId,
   approvedReviews,
 }: BrandReviewSectionProps) {
-  const [rating, setRating] = useState(existingReview?.rating || 0);
+  const [rating, setRating] = useState(0);
   const [hoverRating, setHoverRating] = useState(0);
-  const [comment, setComment] = useState(existingReview?.comment || "");
+  const [comment, setComment] = useState("");
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
@@ -69,7 +69,7 @@ export default function BrandReviewSection({
       {/* Formulaire d'avis / commentaire sur la marque */}
       <div className="detail-card-section mb-8" style={{ background: "#f9fafb", border: "1px solid #e5e7eb" }}>
         <h3 className="detail-section-title">
-          {existingReview ? `✏️ Modifier votre avis sur ${brandName}` : `⭐ Donner votre avis sur ${brandName}`}
+          ⭐ Laisser un commentaire sur {brandName}
         </h3>
 
         {isSubmitted ? (
@@ -77,8 +77,29 @@ export default function BrandReviewSection({
             <span style={{ fontSize: "2rem", display: "block", marginBottom: "0.5rem" }}>✅</span>
             <strong style={{ fontSize: "1.1rem" }}>Merci pour votre avis sur {brandName} !</strong>
             <p style={{ marginTop: "0.5rem", color: "#047857" }}>
-              Votre commentaire a été envoyé et sera visible publiquement après validation par l'administrateur.
+              Votre commentaire a été envoyé et sera visible publiquement après validation par l&apos;administrateur.
             </p>
+            <button
+              type="button"
+              onClick={() => {
+                setComment("");
+                setRating(0);
+                setIsSubmitted(false);
+              }}
+              style={{
+                marginTop: "1rem",
+                background: "#065f46",
+                color: "#fff",
+                border: "none",
+                padding: "0.55rem 1.1rem",
+                borderRadius: "8px",
+                fontWeight: 600,
+                fontSize: "0.85rem",
+                cursor: "pointer",
+              }}
+            >
+              Écrire un autre commentaire
+            </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit}>
@@ -167,7 +188,7 @@ export default function BrandReviewSection({
                   opacity: isLoading ? 0.7 : 1,
                 }}
               >
-                {isLoading ? "Envoi en cours..." : (existingReview ? "Modifier mon commentaire" : "Publier mon commentaire")}
+                {isLoading ? "Envoi en cours..." : "Publier mon commentaire"}
               </button>
             ) : (
               <button
@@ -211,6 +232,7 @@ export default function BrandReviewSection({
         <CommentsThreadList
           comments={approvedReviews}
           isLoggedIn={isLoggedIn}
+          currentUserId={currentUserId}
           emptyMessage={`Aucun commentaire pour le moment. Soyez le premier à donner votre avis sur ${brandName} !`}
         />
       </div>

@@ -40,6 +40,7 @@ export async function notifyAdminNewComment(data: {
   comment: string;
   isReply?: boolean;
   replyToName?: string;
+  isEdited?: boolean;
 }) {
   const webhookUrl =
     process.env.N8N_COMMENT_WEBHOOK_URL ||
@@ -51,12 +52,18 @@ export async function notifyAdminNewComment(data: {
     : data.rating && data.rating > 0
     ? `${data.rating}/5`
     : "Sans note";
-  const prefix = data.isReply ? "Nouvelle réponse" : "Nouveau commentaire";
+  const prefix = data.isReply
+    ? data.isEdited
+      ? "Réponse modifiée"
+      : "Nouvelle réponse"
+    : data.isEdited
+    ? "Commentaire modifié"
+    : "Nouveau commentaire";
   const summary = `${prefix} de ${data.authorName} sur ${data.targetName} : "${data.comment}" (${ratingText})`;
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://actumoto.tn").replace(/\/$/, "");
   const fullMessage = data.isReply
-    ? `💬 Nouvelle réponse à valider sur Actumoto !\n\n👤 Auteur : ${data.authorName}${data.authorEmail ? ` (${data.authorEmail})` : ""}\n↩️ En réponse à : ${data.replyToName || "Commentaire"}\n🏍️ Concerne : ${data.targetName}\n📝 Réponse :\n« ${data.comment} »\n\n🔗 Validation : ${siteUrl}/admin/commentaires`
-    : `💬 Nouveau commentaire à valider sur Actumoto !\n\n👤 Auteur : ${data.authorName} (${data.authorEmail})\n🏍️ Concerne : ${data.targetName}\n⭐ Note : ${ratingText}\n📝 Commentaire :\n« ${data.comment} »\n\n🔗 Validation : ${siteUrl}/admin/commentaires`;
+    ? `💬 ${prefix} à valider sur Actumoto !\n\n👤 Auteur : ${data.authorName}${data.authorEmail ? ` (${data.authorEmail})` : ""}\n↩️ En réponse à : ${data.replyToName || "Commentaire"}\n🏍️ Concerne : ${data.targetName}\n📝 Réponse :\n« ${data.comment} »\n\n🔗 Validation : ${siteUrl}/admin/commentaires`
+    : `💬 ${prefix} à valider sur Actumoto !\n\n👤 Auteur : ${data.authorName} (${data.authorEmail})\n🏍️ Concerne : ${data.targetName}\n⭐ Note : ${ratingText}\n📝 Commentaire :\n« ${data.comment} »\n\n🔗 Validation : ${siteUrl}/admin/commentaires`;
 
   try {
     const res = await fetch(webhookUrl, {
@@ -66,7 +73,7 @@ export async function notifyAdminNewComment(data: {
       },
       body: JSON.stringify({
         event: data.isReply ? "new_comment_reply" : "new_comment",
-        type: data.isReply ? "Nouvelle Réponse" : "Nouveau Commentaire",
+        type: prefix,
         username: data.authorName,
         userEmail: data.authorEmail,
         target: data.targetName,
