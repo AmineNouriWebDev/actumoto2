@@ -65,6 +65,91 @@ function getDisplayAuthor(user?: { name: string | null; role?: string } | null) 
   };
 }
 
+function confirmWithToast(message: string, toastId: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const settle = (value: boolean) => {
+      if (settled) return;
+      settled = true;
+      toast.dismiss(toastId);
+      resolve(value);
+    };
+
+    toast.warning(
+      ({ closeToast }) => (
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+          <p
+            style={{
+              margin: 0,
+              fontSize: "0.86rem",
+              lineHeight: 1.45,
+              color: "#111827",
+              fontWeight: 500,
+            }}
+          >
+            {message}
+          </p>
+          <div style={{ display: "flex", gap: "0.5rem", justifyContent: "flex-end" }}>
+            <button
+              type="button"
+              onClick={() => {
+                closeToast?.();
+                settle(false);
+              }}
+              style={{
+                padding: "0.35rem 0.7rem",
+                borderRadius: "6px",
+                border: "1px solid #d1d5db",
+                background: "#ffffff",
+                color: "#374151",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                closeToast?.();
+                settle(true);
+              }}
+              style={{
+                padding: "0.35rem 0.8rem",
+                borderRadius: "6px",
+                border: "none",
+                background: "#dc2626",
+                color: "#ffffff",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              Supprimer
+            </button>
+          </div>
+        </div>
+      ),
+      {
+        toastId,
+        position: "top-center",
+        autoClose: false,
+        closeOnClick: false,
+        draggable: false,
+        closeButton: true,
+        theme: "light",
+        onClose: () => {
+          if (!settled) {
+            settled = true;
+            resolve(false);
+          }
+        },
+      }
+    );
+  });
+}
+
 export default function CommentsThreadList({
   comments,
   isLoggedIn,
@@ -204,7 +289,8 @@ export default function CommentsThreadList({
       replyCount > 0
         ? `Supprimer ce commentaire ? Les ${replyCount} réponse${replyCount > 1 ? "s" : ""} associée${replyCount > 1 ? "s" : ""} seront également supprimées.`
         : "Voulez-vous vraiment supprimer ce commentaire ?";
-    if (!confirm(message)) return;
+    const confirmed = await confirmWithToast(message, `confirm-delete-review-${rev.id}`);
+    if (!confirmed) return;
 
     setDeletingReviewId(rev.id);
     const res = await deleteMyReview(rev.id);
@@ -266,7 +352,11 @@ export default function CommentsThreadList({
   };
 
   const handleDeleteReply = async (reviewId: string, replyId: string) => {
-    if (!confirm("Voulez-vous vraiment supprimer cette réponse ?")) return;
+    const confirmed = await confirmWithToast(
+      "Voulez-vous vraiment supprimer cette réponse ?",
+      `confirm-delete-reply-${replyId}`
+    );
+    if (!confirmed) return;
 
     setDeletingReplyId(replyId);
     const res = await deleteMyReply(replyId);
