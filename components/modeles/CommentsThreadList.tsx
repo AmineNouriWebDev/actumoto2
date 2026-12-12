@@ -284,12 +284,10 @@ export default function CommentsThreadList({
   };
 
   const handleDeleteReview = async (rev: ThreadCommentItem) => {
-    const replyCount = rev.replies?.length || 0;
-    const message =
-      replyCount > 0
-        ? `Supprimer ce commentaire ? Les ${replyCount} réponse${replyCount > 1 ? "s" : ""} associée${replyCount > 1 ? "s" : ""} seront également supprimées.`
-        : "Voulez-vous vraiment supprimer ce commentaire ?";
-    const confirmed = await confirmWithToast(message, `confirm-delete-review-${rev.id}`);
+    const confirmed = await confirmWithToast(
+      "Êtes-vous sûr de vouloir supprimer ce commentaire ?",
+      `confirm-delete-review-${rev.id}`
+    );
     if (!confirmed) return;
 
     setDeletingReviewId(rev.id);
@@ -353,7 +351,7 @@ export default function CommentsThreadList({
 
   const handleDeleteReply = async (reviewId: string, replyId: string) => {
     const confirmed = await confirmWithToast(
-      "Voulez-vous vraiment supprimer cette réponse ?",
+      "Êtes-vous sûr de vouloir supprimer cette réponse ?",
       `confirm-delete-reply-${replyId}`
     );
     if (!confirmed) return;
