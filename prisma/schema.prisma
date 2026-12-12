@@ -205,6 +205,9 @@ model User {
   profilePromptDismissed Boolean   @default(false)
   favorites              Favorite[]
   reviews                Review[]
+  reviewReplies          ReviewReply[]      @relation("UserReviewReplies")
+  targetedReplies        ReviewReply[]      @relation("ReplyTargetUser")
+  notifications          UserNotification[]
 
   // NextAuth
   accounts Account[]
@@ -329,12 +332,49 @@ model Review {
   updatedAt  DateTime @updatedAt
   isApproved Boolean  @default(false)
 
-  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  model Model? @relation(fields: [modelId], references: [id], onDelete: Cascade)
-  brand Brand? @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  model   Model?        @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  brand   Brand?        @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  replies ReviewReply[]
 
   @@unique([userId, modelId])
   @@unique([userId, brandId])
+}
+
+model ReviewReply {
+  id            String   @id @default(uuid())
+  comment       String
+  reviewId      String
+  userId        String
+  replyToUserId String?
+  replyToName   String?
+  isApproved    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  review      Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user        User   @relation("UserReviewReplies", fields: [userId], references: [id], onDelete: Cascade)
+  replyToUser User?  @relation("ReplyTargetUser", fields: [replyToUserId], references: [id], onDelete: SetNull)
+
+  @@index([reviewId, isApproved, createdAt])
+  @@index([isApproved, createdAt])
+}
+
+model UserNotification {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String   @default("COMMENT_REPLY")
+  title     String
+  message   String
+  link      String
+  isRead    Boolean  @default(false)
+  replyId   String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@index([replyId, userId])
 }
 
 model QuotaRequest {

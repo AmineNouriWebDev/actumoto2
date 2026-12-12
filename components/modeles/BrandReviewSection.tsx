@@ -5,16 +5,9 @@ import { useRouter, usePathname } from "next/navigation";
 import { addBrandReview } from "@/lib/client-actions/reviews";
 import { toast } from "react-toastify";
 import Link from "next/link";
+import CommentsThreadList, { ThreadCommentItem } from "@/components/modeles/CommentsThreadList";
 
-interface BrandReviewItem {
-  id: string;
-  rating: number;
-  comment: string | null;
-  createdAt: Date | string;
-  user?: {
-    name: string | null;
-  } | null;
-}
+type BrandReviewItem = ThreadCommentItem;
 
 interface BrandReviewSectionProps {
   brandId: string;
@@ -215,49 +208,11 @@ export default function BrandReviewSection({
           💬 Commentaires & Avis sur {brandName}
         </h3>
 
-        {!approvedReviews || approvedReviews.length === 0 ? (
-          <p className="text-gray-500 text-sm italic" style={{ padding: "1rem 0" }}>
-            Aucun commentaire pour le moment. Soyez le premier à donner votre avis sur {brandName} !
-          </p>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem", marginTop: "1.5rem" }}>
-            {approvedReviews.map((rev) => (
-              <div
-                key={rev.id}
-                style={{
-                  padding: "1.25rem",
-                  background: "#f9fafb",
-                  borderRadius: "12px",
-                  border: "1px solid #f3f4f6",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginBottom: "0.5rem",
-                  }}
-                >
-                  <strong style={{ color: "#374151" }}>{rev.user?.name || "Client actumoto"}</strong>
-                  <span style={{ fontSize: "0.85em", color: "#9ca3af" }}>
-                    {new Date(rev.createdAt).toLocaleDateString("fr-FR")}
-                  </span>
-                </div>
-                {rev.rating > 0 && (
-                  <div style={{ color: "#fbbf24", marginBottom: "0.5rem", fontSize: "1.1em" }}>
-                    {"⭐".repeat(rev.rating)}
-                  </div>
-                )}
-                {rev.comment && (
-                  <p style={{ color: "#4b5563", lineHeight: "1.5", margin: 0, whiteSpace: "pre-wrap" }}>
-                    {rev.comment}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+        <CommentsThreadList
+          comments={approvedReviews}
+          isLoggedIn={isLoggedIn}
+          emptyMessage={`Aucun commentaire pour le moment. Soyez le premier à donner votre avis sur ${brandName} !`}
+        />
       </div>
     </div>
   );

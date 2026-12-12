@@ -36,6 +36,7 @@ interface BurgerMenuProps {
   categories: CategoryItem[];
   isHome?: boolean;
   vapidPublicKey?: string;
+  initialUnreadCount?: number;
 }
 
 function cleanImgSrc(src?: string | null): string {
@@ -49,13 +50,49 @@ export default function BurgerMenu({
   categories,
   isHome = false,
   vapidPublicKey = "",
+  initialUnreadCount = 0,
 }: BurgerMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [filterTab, setFilterTab] = useState<"category" | "price">("category");
   const [sliderPrice, setSliderPrice] = useState(30000);
+  const [unreadCount, setUnreadCount] = useState(initialUnreadCount);
   const router = useRouter();
   const pathname = usePathname();
+
+  useEffect(() => {
+    setUnreadCount(initialUnreadCount);
+  }, [initialUnreadCount]);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setUnreadCount(0);
+      return;
+    }
+
+    let active = true;
+    const refreshUnread = async () => {
+      try {
+        const res = await fetch("/api/user/notifications", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (active && typeof data.unreadCount === "number") {
+          setUnreadCount(data.unreadCount);
+        }
+      } catch {
+        // ignore transient network errors
+      }
+    };
+
+    refreshUnread();
+    window.addEventListener("actumoto-notifications-updated", refreshUnread);
+    window.addEventListener("focus", refreshUnread);
+    return () => {
+      active = false;
+      window.removeEventListener("actumoto-notifications-updated", refreshUnread);
+      window.removeEventListener("focus", refreshUnread);
+    };
+  }, [isLoggedIn]);
 
   const loginUrl =
     pathname &&
@@ -177,39 +214,71 @@ export default function BurgerMenu({
           {/* SECTION 1 : CONNEXION / MON ESPACE */}
           <section aria-label="Compte utilisateur" className="space-y-2.5">
             {isLoggedIn ? (
-              <div className="flex items-center gap-2">
-                <Link
-                  href={dashboardUrl}
-                  onClick={closeMenu}
-                  className="flex-1 flex items-center justify-between p-3.5 rounded-xl bg-[#181a22] hover:bg-[#20232f] border border-neutral-800 hover:border-red-500/50 text-white transition-all group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-lg bg-red-500/15 text-red-400 border border-red-500/30 flex items-center justify-center group-hover:scale-105 transition-transform">
-                      <User className="w-4 h-4" />
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={dashboardUrl}
+                    onClick={closeMenu}
+                    className="flex-1 flex items-center justify-between p-3.5 rounded-xl bg-[#181a22] hover:bg-[#20232f] border border-neutral-800 hover:border-red-500/50 text-white transition-all group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-lg bg-red-500/15 text-red-400 border border-red-500/30 flex items-center justify-center group-hover:scale-105 transition-transform">
+                        <User className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <span className="font-bold text-sm block text-white group-hover:text-red-400 transition-colors">
+                          Mon Espace
+                        </span>
+                        <span className="text-[11px] text-gray-400">
+                          Tableau de bord
+                        </span>
+                      </div>
                     </div>
-                    <div>
-                      <span className="font-bold text-sm block text-white group-hover:text-red-400 transition-colors">
-                        Mon Espace
-                      </span>
-                      <span className="text-[11px] text-gray-400">
-                        Tableau de bord
-                      </span>
+                    <div className="flex items-center gap-2">
+                      {unreadCount > 0 && (
+                        <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-extrabold flex items-center justify-center leading-none">
+                          {unreadCount > 99 ? "99+" : unreadCount}
+                        </span>
+                      )}
+                      <ChevronRight className="w-4 h-4 text-gray-500 group-hover:text-red-400 group-hover:translate-x-1 transition-all" />
                     </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-gray-500 group-hover:text-red-400 group-hover:translate-x-1 transition-all" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    closeMenu();
-                    signOut({ callbackUrl: "/" });
-                  }}
-                  className="w-12 h-14 rounded-xl bg-neutral-900 hover:bg-red-950/60 border border-neutral-800 hover:border-red-700/50 text-red-400 flex items-center justify-center transition-all cursor-pointer"
-                  title="Déconnexion"
-                  aria-label="Se déconnecter"
-                >
-                  <LogOut className="w-5 h-5" />
-                </button>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeMenu();
+                      signOut({ callbackUrl: "/" });
+                    }}
+                    className="w-12 h-14 rounded-xl bg-neutral-900 hover:bg-red-950/60 border border-neutral-800 hover:border-red-700/50 text-red-400 flex items-center justify-center transition-all cursor-pointer"
+                    title="Déconnexion"
+                    aria-label="Se déconnecter"
+                  >
+                    <LogOut className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {unreadCount > 0 && (
+                  <Link
+                    href="/compte#notifications"
+                    onClick={closeMenu}
+                    className="flex items-center justify-between p-3 rounded-xl bg-red-600/15 hover:bg-red-600/25 border border-red-500/40 text-white transition-all group"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0">
+                        <Bell className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <span className="font-bold text-xs block text-white">
+                          {unreadCount} nouvelle{unreadCount > 1 ? "s" : ""} réponse{unreadCount > 1 ? "s" : ""}
+                        </span>
+                        <span className="text-[11px] text-red-200/80">
+                          Voir mes notifications
+                        </span>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-red-300 group-hover:translate-x-1 transition-all" />
+                  </Link>
+                )}
               </div>
             ) : (
               <Link
@@ -399,8 +468,12 @@ export default function BurgerMenu({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="w-12 h-12 md:w-16 md:h-16 xl:w-[68px] xl:h-[68px] flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer filter drop-shadow(0 2px 6px rgba(0,0,0,0.6)) shrink-0"
-          aria-label="Ouvrir le menu"
+          className="relative w-12 h-12 md:w-16 md:h-16 xl:w-[68px] xl:h-[68px] flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer filter drop-shadow(0 2px 6px rgba(0,0,0,0.6)) shrink-0"
+          aria-label={
+            isLoggedIn && unreadCount > 0
+              ? `Ouvrir le menu (${unreadCount} notification${unreadCount > 1 ? "s" : ""})`
+              : "Ouvrir le menu"
+          }
           aria-expanded={isOpen}
         >
           <img
@@ -408,16 +481,34 @@ export default function BurgerMenu({
             alt="Menu"
             className="w-full h-full object-contain pointer-events-none select-none"
           />
+          {isLoggedIn && unreadCount > 0 && (
+            <span
+              className="absolute top-0.5 right-0.5 md:top-1 md:right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-extrabold flex items-center justify-center leading-none border border-white/90 shadow-[0_2px_6px_rgba(220,38,38,0.85)] pointer-events-none"
+            >
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
         </button>
       ) : (
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="w-10 h-10 md:w-11 md:h-11 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white hover:text-red-400 flex items-center justify-center transition-all duration-300 shadow-sm cursor-pointer group"
-          aria-label="Ouvrir le menu"
+          className="relative w-10 h-10 md:w-11 md:h-11 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white hover:text-red-400 flex items-center justify-center transition-all duration-300 shadow-sm cursor-pointer group"
+          aria-label={
+            isLoggedIn && unreadCount > 0
+              ? `Ouvrir le menu (${unreadCount} notification${unreadCount > 1 ? "s" : ""})`
+              : "Ouvrir le menu"
+          }
           aria-expanded={isOpen}
         >
           <Menu className="w-5 h-5 md:w-6 md:h-6 group-hover:scale-110 transition-transform" />
+          {isLoggedIn && unreadCount > 0 && (
+            <span
+              className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-extrabold flex items-center justify-center leading-none border border-white/90 shadow-[0_2px_6px_rgba(220,38,38,0.85)] pointer-events-none"
+            >
+              {unreadCount > 99 ? "99+" : unreadCount}
+            </span>
+          )}
         </button>
       )}
 

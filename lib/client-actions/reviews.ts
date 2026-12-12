@@ -186,3 +186,89 @@ export async function rateModel(modelId: string, rating: number) {
   return { success: true, rating, averageRating, totalRatings };
 }
 
+export async function addReviewReply(
+  reviewId: string,
+  comment: string,
+  replyToUserId?: string | null
+) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { error: "Vous devez être connecté pour répondre à un commentaire." };
+  }
+
+  const trimmedComment = comment.trim();
+  if (trimmedComment.length < 2) {
+    return { error: "Votre réponse est trop courte." };
+  }
+  if (trimmedComment.length > 2000) {
+    return { error: "Votre réponse ne doit pas dépasser 2000 caractères." };
+  }
+
+  const parentReview = await prisma.review.findUnique({
+    where: { id: reviewId },
+    include: {
+      user: { select: { id: true, name: true } },
+      model: { include: { brand: { select: { name: true } } } },
+      brand: { select: { name: true } },
+    },
+  });
+
+  if (!parentReview || !parentReview.isApproved || !parentReview.comment) {
+    return { error: "Commentaire introuvable ou non publié." };
+  }
+
+  let resolvedReplyToUserId: string | null = null;
+  let resolvedReplyToName: string | null = null;
+
+  if (replyToUserId && replyToUserId !== session.user.id) {
+    const targetUser = await prisma.user.findUnique({
+      where: { id: replyToUserId },
+      select: { id: true, name: true },
+    });
+    if (targetUser) {
+      resolvedReplyToUserId = targetUser.id;
+      resolvedReplyToName = targetUser.name || "Client actumoto";
+    }
+  }
+
+  await prisma.reviewReply.create({
+    data: {
+      reviewId,
+      userId: session.user.id,
+      comment: trimmedComment,
+      replyToUserId: resolvedReplyToUserId,
+      replyToName: resolvedReplyToName,
+      isApproved: false,
+    },
+  });
+
+  try {
+    const author = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { name: true, email: true },
+    });
+    const targetType: "model" | "brand" = parentReview.model ? "model" : "brand";
+    const targetName = parentReview.model
+      ? `${parentReview.model.brand?.name || ""} ${parentReview.model.name}`.trim()
+      : parentReview.brand
+      ? `Marque ${parentReview.brand.name}`
+      : "Actumoto";
+
+    notifyAdminNewComment({
+      authorName: author?.name || session.user.name || "Client",
+      authorEmail: author?.email || session.user.email || "",
+      targetType,
+      targetName,
+      comment: trimmedComment,
+      isReply: true,
+      replyToName: resolvedReplyToName || parentReview.user.name || "Client",
+    }).catch((err) => console.error("Notification n8n reply error:", err));
+  } catch (err) {
+    console.error("Failed to prepare reply admin notification:", err);
+  }
+
+  revalidatePath("/admin/commentaires");
+  revalidatePath("/admin", "layout");
+  return { success: true };
+}
+

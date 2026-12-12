@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import ClientLogoutButton from "@/components/client/ClientLogoutButton";
 import ClientProfileForm from "@/components/client/ClientProfileForm";
+import ClientNotificationsPanel from "@/components/client/ClientNotificationsPanel";
 
 export default async function ClientDashboardPage() {
   const session = await auth();
@@ -27,9 +28,18 @@ export default async function ClientDashboardPage() {
             include: { brand: true }
           },
           brand: true,
+          _count: {
+            select: {
+              replies: { where: { isApproved: true } },
+            },
+          },
         },
         orderBy: { createdAt: "desc" }
-      }
+      },
+      notifications: {
+        orderBy: { createdAt: "desc" },
+        take: 30,
+      },
     }
   });
 
@@ -59,6 +69,9 @@ export default async function ClientDashboardPage() {
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "2.5rem" }}>
           
+          {/* Notifications (réponses aux commentaires) */}
+          <ClientNotificationsPanel initialNotifications={user.notifications} />
+
           {/* Informations Personnelles */}
           <ClientProfileForm
             initialUser={{
@@ -135,11 +148,30 @@ export default async function ClientDashboardPage() {
                         <Link href={reviewHref} style={{ fontWeight: 700, color: "#fff", textDecoration: "none", fontSize: "1.1rem" }}>
                           {targetTitle}
                         </Link>
-                        {review.rating > 0 && (
-                          <span style={{ color: "#eab308", fontWeight: 800, background: "rgba(234, 179, 8, 0.1)", padding: "0.25rem 0.75rem", borderRadius: "999px", fontSize: "0.9rem" }}>
-                            ⭐ {review.rating} / 5
-                          </span>
-                        )}
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                          {(review as any)._count?.replies > 0 && (
+                            <Link
+                              href={`${reviewHref}#comment-${review.id}`}
+                              style={{
+                                color: "#fca5a5",
+                                fontWeight: 700,
+                                background: "rgba(239, 68, 68, 0.14)",
+                                border: "1px solid rgba(239, 68, 68, 0.3)",
+                                padding: "0.22rem 0.65rem",
+                                borderRadius: "999px",
+                                fontSize: "0.8rem",
+                                textDecoration: "none",
+                              }}
+                            >
+                              💬 {(review as any)._count.replies} réponse{(review as any)._count.replies > 1 ? "s" : ""}
+                            </Link>
+                          )}
+                          {review.rating > 0 && (
+                            <span style={{ color: "#eab308", fontWeight: 800, background: "rgba(234, 179, 8, 0.1)", padding: "0.25rem 0.75rem", borderRadius: "999px", fontSize: "0.9rem" }}>
+                              ⭐ {review.rating} / 5
+                            </span>
+                          )}
+                        </div>
                       </div>
                       {review.comment ? (
                         <p style={{ color: "rgba(255,255,255,0.7)", fontSize: "0.95rem", margin: 0, fontStyle: "italic", lineHeight: 1.5 }}>

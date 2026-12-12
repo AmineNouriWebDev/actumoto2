@@ -14,7 +14,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   let pendingReviewsCount = 0;
   if (role === "ADMIN") {
-    pendingReviewsCount = await prisma.review.count({ where: { isApproved: false } });
+    const [pendingReviews, pendingReplies] = await Promise.all([
+      prisma.review.count({ where: { isApproved: false } }),
+      prisma.reviewReply.count({ where: { isApproved: false } }),
+    ]);
+    pendingReviewsCount = pendingReviews + pendingReplies;
   }
 
   return (

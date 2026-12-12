@@ -5,14 +5,21 @@ import path from "path";
 import HeaderClient from "@/components/layout/HeaderClient";
 
 export default async function Header() {
-  const [session, categories, settings] = await Promise.all([
-    auth(),
+  const session = await auth();
+  const [categories, settings, unreadNotificationsCount] = await Promise.all([
     prisma.category.findMany({
       where: { isVisible: true },
       orderBy: { orderIndex: "asc" },
       select: { id: true, name: true, logo: true, isVisible: true },
     }),
     prisma.siteSettings.findFirst().catch(() => null),
+    session?.user?.id
+      ? prisma.userNotification
+          .count({
+            where: { userId: session.user.id, isRead: false },
+          })
+          .catch(() => 0)
+      : Promise.resolve(0),
   ]);
 
   const isLoggedIn = !!session?.user;
@@ -35,6 +42,7 @@ export default async function Header() {
       defaultLogoSrc={defaultLogoSrc}
       useHomeNavEverywhere={useHomeNavEverywhere}
       vapidPublicKey={vapidPublicKey}
+      initialUnreadCount={unreadNotificationsCount}
     />
   );
 }

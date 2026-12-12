@@ -126,7 +126,16 @@ export default async function MarquePage({ params }: { params: Promise<{ marque:
   const [approvedBrandReviews, existingUserBrandReview] = await Promise.all([
     prisma.review.findMany({
       where: { brandId: brand.id, isApproved: true },
-      include: { user: { select: { name: true } } },
+      include: {
+        user: { select: { id: true, name: true, role: true } },
+        replies: {
+          where: { isApproved: true },
+          include: {
+            user: { select: { id: true, name: true, role: true } },
+          },
+          orderBy: { createdAt: "asc" },
+        },
+      },
       orderBy: { createdAt: "desc" },
     }),
     currentUserId

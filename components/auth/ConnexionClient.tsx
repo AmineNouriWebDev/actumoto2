@@ -37,6 +37,8 @@ function LoginForm({ showGoogle = true, showFacebook = true }: ConnexionClientPr
         toast.info("Veuillez vous connecter pour noter cette moto.");
       } else if (reason === "favorite") {
         toast.info("Veuillez vous connecter pour sauvegarder cette moto dans vos favoris.");
+      } else if (reason === "reply") {
+        toast.info("Veuillez vous connecter pour répondre à ce commentaire.");
       } else {
         toast.info("Vous devez être connecté pour continuer.");
       }
@@ -142,6 +144,8 @@ function LoginForm({ showGoogle = true, showFacebook = true }: ConnexionClientPr
                 ? "Vous devez être connecté pour noter cette moto. Connectez-vous ci-dessous pour être redirigé vers la page."
                 : reason === "favorite"
                 ? "Vous devez être connecté pour sauvegarder cette moto dans vos favoris. Connectez-vous ci-dessous pour être redirigé vers la page."
+                : reason === "reply"
+                ? "Vous devez être connecté pour répondre à ce commentaire. Connectez-vous ci-dessous pour être redirigé directement."
                 : "Vous devez être connecté pour déposer un avis. Connectez-vous ci-dessous pour être redirigé directement."}
             </span>
           </div>
