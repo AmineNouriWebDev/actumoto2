@@ -8,6 +8,7 @@ import {
   updateBrandBannerPosition,
   deleteBrandBanner,
   deleteSavedBanner,
+  updateBrandMiddleBannerDelay,
 } from "@/lib/admin-actions/brand-banners";
 import {
   Plus,
@@ -23,6 +24,8 @@ import {
   Upload,
   Check,
   BookmarkCheck,
+  Clock,
+  Square,
 } from "lucide-react";
 
 interface BrandBanner {
@@ -52,6 +55,7 @@ interface BrandBannersEditorProps {
   brandName: string;
   initialBanners: BrandBanner[];
   initialSavedBanners?: SavedBannerItem[];
+  initialMiddleDelayMs?: number;
 }
 
 function normalizeImg(url?: string | null) {
@@ -64,6 +68,7 @@ export default function BrandBannersEditor({
   brandName,
   initialBanners,
   initialSavedBanners = [],
+  initialMiddleDelayMs = 3000,
 }: BrandBannersEditorProps) {
   const router = useRouter();
   const [banners, setBanners] = useState<BrandBanner[]>(initialBanners);
@@ -71,6 +76,10 @@ export default function BrandBannersEditor({
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [middleDelaySec, setMiddleDelaySec] = useState<number>(
+    Math.max(1, Number((initialMiddleDelayMs / 1000).toFixed(1)))
+  );
+  const [savingDelay, setSavingDelay] = useState(false);
 
   // Form states
   const [isAdding, setIsAdding] = useState(false);
@@ -86,7 +95,7 @@ export default function BrandBannersEditor({
   const [linkInput, setLinkInput] = useState<string>(
     initialSavedBanners[0]?.link || ""
   );
-  const [position, setPosition] = useState<"TOP" | "BOTTOM" | "BOTH">("TOP");
+  const [position, setPosition] = useState<"TOP" | "MIDDLE" | "BOTTOM" | "BOTH">("TOP");
 
   const handleSelectLibraryBanner = (item: SavedBannerItem) => {
     setSelectedSavedId(item.id);
@@ -216,8 +225,27 @@ export default function BrandBannersEditor({
     });
   };
 
+  const handleSaveMiddleDelay = async () => {
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setSavingDelay(true);
+    const res = await updateBrandMiddleBannerDelay(brandId, middleDelaySec);
+    setSavingDelay(false);
+    if (res?.success) {
+      const savedSec = Number(((res.delayMs || 3000) / 1000).toFixed(1));
+      setMiddleDelaySec(savedSec);
+      setSuccessMessage(`Durée de défilement de la pub 1:1 enregistrée : ${savedSec} seconde(s).`);
+      router.refresh();
+    } else {
+      setErrorMessage("Erreur lors de la sauvegarde de la durée de défilement.");
+    }
+  };
+
   const topCount = banners.filter(
     (b) => b.isVisible && (b.position === "TOP" || b.position === "BOTH")
+  ).length;
+  const middleCount = banners.filter(
+    (b) => b.isVisible && b.position === "MIDDLE"
   ).length;
   const bottomCount = banners.filter(
     (b) => b.isVisible && (b.position === "BOTTOM" || b.position === "BOTH")
@@ -254,6 +282,12 @@ export default function BrandBannersEditor({
           </strong>
         </div>
         <div style={{ background: "#1f2937", padding: "0.6rem 1rem", borderRadius: "0.5rem", border: "1px solid #374151", fontSize: "0.85rem" }}>
+          <span style={{ color: "#9ca3af" }}>Milieu (Pub 1:1 après motos) : </span>
+          <strong style={{ color: middleCount > 1 ? "#ef4444" : middleCount === 1 ? "#10b981" : "#6b7280" }}>
+            {middleCount === 0 ? "Aucune" : middleCount === 1 ? "1 image carrée 1:1" : `${middleCount} images (Défilement ${middleDelaySec}s)`}
+          </strong>
+        </div>
+        <div style={{ background: "#1f2937", padding: "0.6rem 1rem", borderRadius: "0.5rem", border: "1px solid #374151", fontSize: "0.85rem" }}>
           <span style={{ color: "#9ca3af" }}>En Bas (sous les commentaires) : </span>
           <strong style={{ color: bottomCount > 1 ? "#ef4444" : bottomCount === 1 ? "#10b981" : "#6b7280" }}>
             {bottomCount === 0 ? "Aucune" : bottomCount === 1 ? "1 bannière statique" : `${bottomCount} bannières (Carrousel)`}
@@ -263,6 +297,60 @@ export default function BrandBannersEditor({
           <BookmarkCheck size={15} color="#60a5fa" />
           <span style={{ color: "#9ca3af" }}>Bibliothèque : </span>
           <strong style={{ color: "#60a5fa" }}>{savedBanners.length} enregistrée(s)</strong>
+        </div>
+      </div>
+
+      {/* Réglage durée de défilement des pubs 1:1 (Milieu) */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: "0.75rem",
+          background: "#111827",
+          border: "1px solid #374151",
+          borderRadius: "0.6rem",
+          padding: "0.75rem 1rem",
+          marginBottom: "1rem",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+          <Clock size={16} color="#ef4444" />
+          <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "#f3f4f6" }}>
+            Durée de défilement de la pub carrée 1:1 (si plusieurs images) :
+          </span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <input
+            type="number"
+            min={1}
+            max={60}
+            step={0.5}
+            value={middleDelaySec}
+            onChange={(e) => setMiddleDelaySec(parseFloat(e.target.value) || 3)}
+            style={{
+              width: "82px",
+              background: "#1f2937",
+              color: "#fff",
+              border: "1px solid #4b5563",
+              borderRadius: "0.375rem",
+              padding: "0.38rem 0.6rem",
+              fontSize: "0.85rem",
+              fontWeight: 700,
+              textAlign: "center",
+            }}
+          />
+          <span style={{ fontSize: "0.82rem", color: "#9ca3af" }}>sec</span>
+          <button
+            type="button"
+            onClick={handleSaveMiddleDelay}
+            disabled={savingDelay}
+            className="btn-secondary"
+            style={{ padding: "0.4rem 0.85rem", fontSize: "0.8rem" }}
+          >
+            {savingDelay ? "..." : "Enregistrer la durée"}
+          </button>
         </div>
       </div>
 
@@ -387,11 +475,11 @@ export default function BrandBannersEditor({
                           transition: "all 0.15s ease",
                         }}
                       >
-                        <div style={{ position: "relative", height: "86px", background: "#0f172a" }}>
+                        <div style={{ position: "relative", height: "96px", background: "#0f172a" }}>
                           <img
                             src={normalizeImg(item.imageDesktop)}
                             alt={item.title || "Bannière enregistrée"}
-                            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                            style={{ width: "100%", height: "100%", objectFit: "contain" }}
                           />
                           {isSelected && (
                             <span
@@ -470,9 +558,12 @@ export default function BrandBannersEditor({
               </div>
             ) : (
               <>
-                <div className="form-group">
+                <div className={position === "MIDDLE" ? "form-group span-2" : "form-group"}>
                   <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                    <ImageIcon size={16} /> Image Desktop / PC (Requise) *
+                    <ImageIcon size={16} />{" "}
+                    {position === "MIDDLE"
+                      ? "Image Publicitaire 1:1 (PC & Mobile) *"
+                      : "Image Desktop / PC (Requise) *"}
                   </label>
                   <input
                     type="file"
@@ -481,21 +572,27 @@ export default function BrandBannersEditor({
                     required
                     style={{ background: "#1f2937", color: "#f3f4f6", padding: "0.5rem", borderRadius: "0.375rem", width: "100%", border: "1px solid #4b5563" }}
                   />
-                  <span className="form-hint">Recommandé : format panoramique (ex: 1920x500). Convertie en WebP et automatiquement sauvegardée dans votre bibliothèque.</span>
+                  <span className="form-hint">
+                    {position === "MIDDLE"
+                      ? "Format carré 1:1 recommandé (ex: 800×800 ou 1080×1080). Centrée avec marges gauche/droite sur mobile et desktop, convertie en WebP et enregistrée dans votre bibliothèque."
+                      : "Recommandé : format panoramique (ex: 1920x500). Convertie en WebP et automatiquement sauvegardée dans votre bibliothèque."}
+                  </span>
                 </div>
 
-                <div className="form-group">
-                  <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                    <ImageIcon size={16} /> Image Mobile (Optionnelle)
-                  </label>
-                  <input
-                    type="file"
-                    name="imageMobileFile"
-                    accept="image/*"
-                    style={{ background: "#1f2937", color: "#f3f4f6", padding: "0.5rem", borderRadius: "0.375rem", width: "100%", border: "1px solid #4b5563" }}
-                  />
-                  <span className="form-hint">Si non fournie, l'image PC s'adaptera automatiquement.</span>
-                </div>
+                {position !== "MIDDLE" && (
+                  <div className="form-group">
+                    <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                      <ImageIcon size={16} /> Image Mobile (Optionnelle)
+                    </label>
+                    <input
+                      type="file"
+                      name="imageMobileFile"
+                      accept="image/*"
+                      style={{ background: "#1f2937", color: "#f3f4f6", padding: "0.5rem", borderRadius: "0.375rem", width: "100%", border: "1px solid #4b5563" }}
+                    />
+                    <span className="form-hint">Si non fournie, l'image PC s'adaptera automatiquement.</span>
+                  </div>
+                )}
               </>
             )}
 
@@ -521,6 +618,28 @@ export default function BrandBannersEditor({
                   </div>
                   <div style={{ fontSize: "0.75rem", marginTop: "0.25rem", color: "#9ca3af" }}>
                     Affichée au-dessus de la liste des motos
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPosition("MIDDLE")}
+                  style={{
+                    padding: "0.75rem 1rem",
+                    borderRadius: "0.5rem",
+                    border: position === "MIDDLE" ? "2px solid #ef4444" : "1px solid #4b5563",
+                    background: position === "MIDDLE" ? "#ef444420" : "#1f2937",
+                    color: position === "MIDDLE" ? "#ffffff" : "#9ca3af",
+                    cursor: "pointer",
+                    textAlign: "left",
+                    transition: "all 0.2s",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontWeight: 600 }}>
+                    <Square size={16} color="#ef4444" /> Milieu (Pub 1:1)
+                  </div>
+                  <div style={{ fontSize: "0.75rem", marginTop: "0.25rem", color: "#9ca3af" }}>
+                    Entre les motos et la section concessionnaire (ratio 1:1 centré)
                   </div>
                 </button>
 
@@ -652,7 +771,19 @@ export default function BrandBannersEditor({
             >
               {/* Image previews */}
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", minWidth: "180px" }}>
-                <div style={{ width: "90px", height: "45px", background: "#111827", borderRadius: "0.25rem", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid #4b5563" }}>
+                <div
+                  style={{
+                    width: banner.position === "MIDDLE" ? "54px" : "90px",
+                    height: banner.position === "MIDDLE" ? "54px" : "45px",
+                    background: "#111827",
+                    borderRadius: "0.25rem",
+                    overflow: "hidden",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    border: "1px solid #4b5563",
+                  }}
+                >
                   <img
                     src={normalizeImg(banner.imageDesktop)}
                     alt="PC"
@@ -702,6 +833,7 @@ export default function BrandBannersEditor({
                   }}
                 >
                   <option value="TOP">⬆️ En haut</option>
+                  <option value="MIDDLE">🖼️ Milieu (Pub 1:1 après motos)</option>
                   <option value="BOTTOM">⬇️ En bas (sous commentaires)</option>
                   <option value="BOTH">↕️ Les deux (Haut & Bas)</option>
                 </select>

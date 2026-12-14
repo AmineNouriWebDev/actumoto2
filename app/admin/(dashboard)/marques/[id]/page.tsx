@@ -158,6 +158,7 @@ export default async function EditBrandPage({ params }: { params: Promise<{ id: 
         brandName={brand.name}
         initialBanners={banners}
         initialSavedBanners={savedBanners}
+        initialMiddleDelayMs={brand.middleBannerDelayMs ?? 3000}
       />
     </div>
   );

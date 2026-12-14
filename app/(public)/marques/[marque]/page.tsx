@@ -119,9 +119,13 @@ export default async function MarquePage({ params }: { params: Promise<{ marque:
   const topBanners = brandBanners.filter(
     (b: any) => (b.position || "TOP") === "TOP" || b.position === "BOTH"
   );
+  const middleBanners = brandBanners.filter(
+    (b: any) => b.position === "MIDDLE"
+  );
   const bottomBanners = brandBanners.filter(
     (b: any) => b.position === "BOTTOM" || b.position === "BOTH"
   );
+  const middleDelayMs = brand.middleBannerDelayMs ?? 3000;
 
   const approvedBrandReviews = await prisma.review.findMany({
     where: { brandId: brand.id, isApproved: true },
@@ -311,6 +315,16 @@ export default async function MarquePage({ params }: { params: Promise<{ marque:
                 />
               ))}
             </div>
+          )}
+
+          {/* Bannière publicitaire 1:1 centrée juste après les cards des motos et avant la section concessionnaire */}
+          {middleBanners.length > 0 && (
+            <BrandBannerSection
+              banners={middleBanners}
+              position="middle"
+              brandName={brandName}
+              slideInterval={middleDelayMs}
+            />
           )}
 
           {/* Brand contacts section (avec carte Google Maps interactive) */}

@@ -16,9 +16,10 @@ model Brand {
   comingSoon     Boolean @default(false)
   isVisible      Boolean @default(true)
   orderIndex     Int     @default(0)
-  seoKeywords    String?
-  seoTitle       String?
-  seoDescription String?
+  seoKeywords         String?
+  seoTitle            String?
+  seoDescription      String?
+  middleBannerDelayMs Int     @default(3000)
 
   models        Model[]
   dealerContact DealerContact?

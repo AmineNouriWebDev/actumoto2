@@ -14,7 +14,7 @@ interface Banner {
 
 interface BrandBannerSectionProps {
   banners: Banner[];
-  position?: "top" | "bottom";
+  position?: "top" | "middle" | "bottom";
   brandName?: string;
   slideInterval?: number;
 }
@@ -22,6 +22,194 @@ interface BrandBannerSectionProps {
 function cleanImgSrc(src?: string | null): string {
   if (!src) return "";
   return src.startsWith("./") ? src.substring(1) : src;
+}
+
+function MiddleSquareAdSection({
+  banners,
+  brandName,
+  slideInterval,
+}: {
+  banners: Banner[];
+  brandName: string;
+  slideInterval: number;
+}) {
+  const [currentSlide, setCurrentSlide] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const isDraggingRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const dragStartScrollRef = useRef(0);
+  const didDragRef = useRef(false);
+
+  const scrollToIndex = useCallback((index: number) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollTo({
+      left: index * el.clientWidth,
+      behavior: "smooth",
+    });
+    setCurrentSlide(index);
+  }, []);
+
+  useEffect(() => {
+    if (banners.length <= 1 || isPaused) return;
+
+    const timer = setInterval(() => {
+      const next = (currentSlide + 1) % banners.length;
+      scrollToIndex(next);
+    }, slideInterval);
+
+    return () => clearInterval(timer);
+  }, [banners.length, currentSlide, isPaused, slideInterval, scrollToIndex]);
+
+  const handleScroll = () => {
+    const el = trackRef.current;
+    if (!el || el.clientWidth === 0) return;
+    const idx = Math.round(el.scrollLeft / el.clientWidth);
+    if (idx >= 0 && idx < banners.length && idx !== currentSlide) {
+      setCurrentSlide(idx);
+    }
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = trackRef.current;
+    if (!el || banners.length <= 1) return;
+    isDraggingRef.current = true;
+    didDragRef.current = false;
+    dragStartXRef.current = e.pageX;
+    dragStartScrollRef.current = el.scrollLeft;
+    setIsPaused(true);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = trackRef.current;
+    if (!isDraggingRef.current || !el) return;
+    const dx = e.pageX - dragStartXRef.current;
+    if (Math.abs(dx) > 6) {
+      didDragRef.current = true;
+    }
+    el.scrollLeft = dragStartScrollRef.current - dx;
+  };
+
+  const handleMouseUpOrLeave = () => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+    setIsPaused(false);
+  };
+
+  if (banners.length === 1) {
+    const banner = banners[0];
+    const src = cleanImgSrc(banner.imageDesktop || banner.imageMobile);
+    const card = (
+      <div className="relative aspect-square w-full rounded-2xl overflow-hidden shadow-lg border border-black/10 bg-white">
+        <img
+          src={src}
+          alt={banner.altText || banner.title || `Publicité ${brandName}`}
+          className="w-full h-full object-cover block select-none"
+          loading="lazy"
+        />
+      </div>
+    );
+
+    return (
+      <section className="w-full px-6 sm:px-8 my-8 sm:my-10" aria-label={`Publicité ${brandName}`}>
+        <div className="mx-auto w-full max-w-[340px] sm:max-w-[420px] md:max-w-[480px] lg:max-w-[520px]">
+          {banner.link ? (
+            <a
+              href={banner.link}
+              target={banner.link.startsWith("http") ? "_blank" : undefined}
+              rel={banner.link.startsWith("http") ? "noopener noreferrer" : undefined}
+              className="block focus:outline-none"
+              title={banner.title || undefined}
+            >
+              {card}
+            </a>
+          ) : (
+            card
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section
+      className="w-full px-6 sm:px-8 my-8 sm:my-10"
+      aria-label={`Publicités ${brandName}`}
+    >
+      <div className="mx-auto w-full max-w-[340px] sm:max-w-[420px] md:max-w-[480px] lg:max-w-[520px] relative">
+        <div
+          ref={trackRef}
+          onScroll={handleScroll}
+          onTouchStart={() => setIsPaused(true)}
+          onTouchEnd={() => setIsPaused(false)}
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => {
+            handleMouseUpOrLeave();
+            setIsPaused(false);
+          }}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUpOrLeave}
+          className="flex overflow-x-auto snap-x snap-mandatory scroll-smooth no-scrollbar touch-pan-x rounded-2xl shadow-lg border border-black/10 bg-black cursor-grab active:cursor-grabbing"
+        >
+          {banners.map((banner, index) => {
+            const src = cleanImgSrc(banner.imageDesktop || banner.imageMobile);
+            const slideImg = (
+              <img
+                src={src}
+                alt={banner.altText || banner.title || `Publicité ${brandName} ${index + 1}`}
+                className="w-full h-full object-cover block select-none pointer-events-none"
+                draggable={false}
+                loading={index === 0 ? "eager" : "lazy"}
+              />
+            );
+
+            return (
+              <div
+                key={banner.id || index}
+                className="w-full aspect-square shrink-0 snap-center snap-always relative"
+              >
+                {banner.link ? (
+                  <a
+                    href={banner.link}
+                    target={banner.link.startsWith("http") ? "_blank" : undefined}
+                    rel={banner.link.startsWith("http") ? "noopener noreferrer" : undefined}
+                    onClick={(e) => {
+                      if (didDragRef.current) {
+                        e.preventDefault();
+                      }
+                    }}
+                    className="block w-full h-full focus:outline-none"
+                    title={banner.title || undefined}
+                  >
+                    {slideImg}
+                  </a>
+                ) : (
+                  slideImg
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Indicateurs discrets sans aucune flèche (le visiteur défile avec ses doigts) */}
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-xs border border-white/10">
+          {banners.map((_, index) => (
+            <button
+              key={index}
+              type="button"
+              onClick={() => scrollToIndex(index)}
+              className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                index === currentSlide ? "w-5 bg-red-600" : "w-2 bg-white/65 hover:bg-white"
+              }`}
+              aria-label={`Publicité ${index + 1}`}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
 }
 
 export default function BrandBannerSection({
@@ -51,14 +239,14 @@ export default function BrandBannerSection({
 
   // Auto-play timer if more than 1 banner
   useEffect(() => {
-    if (banners.length <= 1 || isPaused) return;
+    if (position === "middle" || banners.length <= 1 || isPaused) return;
 
     const interval = setInterval(() => {
       nextSlide();
     }, slideInterval);
 
     return () => clearInterval(interval);
-  }, [banners.length, isPaused, slideInterval, nextSlide]);
+  }, [position, banners.length, isPaused, slideInterval, nextSlide]);
 
   // Touch swipe support
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -75,6 +263,16 @@ export default function BrandBannerSection({
   };
 
   if (!banners || banners.length === 0) return null;
+
+  if (position === "middle") {
+    return (
+      <MiddleSquareAdSection
+        banners={banners}
+        brandName={brandName}
+        slideInterval={slideInterval}
+      />
+    );
+  }
 
   // CAS 1 : UNE SEULE BANNIÈRE ACTIVE -> BANNIÈRE STATIQUE PLEINE LARGEUR
   if (banners.length === 1) {
@@ -212,4 +410,3 @@ export default function BrandBannerSection({
     </section>
   );
 }
-

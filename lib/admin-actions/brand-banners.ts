@@ -36,6 +36,9 @@ async function ensureBannerTables() {
         "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
       );
     `);
+    await prisma.$executeRawUnsafe(`
+      ALTER TABLE "Brand" ADD COLUMN IF NOT EXISTS "middleBannerDelayMs" INTEGER NOT NULL DEFAULT 3000;
+    `);
   } catch {
     // ignore
   }
@@ -352,4 +355,34 @@ export async function deleteBrandBanner(id: string, brandId: string) {
       revalidatePath(`/marques/${brand.name}`);
     }
   } catch {}
+}
+
+export async function updateBrandMiddleBannerDelay(brandId: string, delaySeconds: number) {
+  await ensureBannerTables();
+  const clampedSec = Math.min(60, Math.max(1, Number(delaySeconds) || 3));
+  const delayMs = Math.round(clampedSec * 1000);
+
+  try {
+    await prisma.brand.update({
+      where: { id: brandId },
+      data: { middleBannerDelayMs: delayMs },
+    });
+  } catch {
+    await prisma.$executeRawUnsafe(
+      'UPDATE "Brand" SET "middleBannerDelayMs" = $1 WHERE "id" = $2;',
+      delayMs,
+      brandId
+    );
+  }
+
+  try {
+    const brand = await prisma.brand.findUnique({ where: { id: brandId }, select: { name: true } });
+    revalidatePath(`/admin/marques/${brandId}`);
+    if (brand?.name) {
+      revalidatePath(`/marques/${encodeURIComponent(brand.name)}`);
+      revalidatePath(`/marques/${brand.name}`);
+    }
+  } catch {}
+
+  return { success: true, delayMs };
 }
