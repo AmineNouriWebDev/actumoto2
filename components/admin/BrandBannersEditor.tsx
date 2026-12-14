@@ -450,38 +450,19 @@ export default function BrandBannersEditor({
                   </span>
                 </label>
 
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(min(150px, 100%), 1fr))",
-                    gap: "0.75rem",
-                    maxHeight: "360px",
-                    overflowY: "auto",
-                    padding: "0.25rem",
-                  }}
-                >
+                <div className="saved-banners-grid">
                   {savedBanners.map((item) => {
                     const isSelected = selectedSavedId === item.id;
                     return (
                       <div
                         key={item.id}
                         onClick={() => handleSelectLibraryBanner(item)}
-                        style={{
-                          position: "relative",
-                          borderRadius: "0.6rem",
-                          overflow: "hidden",
-                          background: "#1f2937",
-                          border: isSelected ? "2px solid #ef4444" : "1px solid #374151",
-                          boxShadow: isSelected ? "0 0 0 2px rgba(239, 68, 68, 0.25)" : "none",
-                          cursor: "pointer",
-                          transition: "all 0.15s ease",
-                        }}
+                        className={`saved-banner-card${isSelected ? " is-selected" : ""}`}
                       >
-                        <div style={{ position: "relative", height: "96px", background: "#0f172a" }}>
+                        <div className="saved-banner-thumb">
                           <img
                             src={normalizeImg(item.imageDesktop)}
                             alt={item.title || "Bannière enregistrée"}
-                            style={{ width: "100%", height: "100%", objectFit: "contain" }}
                           />
                           {isSelected && (
                             <span
@@ -600,7 +581,7 @@ export default function BrandBannersEditor({
 
             <div className="form-group span-2">
               <label>Emplacement / Position d&apos;affichage *</label>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))", gap: "0.75rem", marginTop: "0.25rem" }}>
+              <div className="banner-positions-grid">
                 <button
                   type="button"
                   onClick={() => setPosition("TOP")}
