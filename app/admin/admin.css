@@ -164,7 +164,11 @@
 }
 .span-2 { grid-column: span 2; }
 
-.form-group { display: flex; flex-direction: column; gap: 0.4rem; }
+.form-group { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+.admin-form-grid > *,
+.admin-form-grid-3 > * {
+  min-width: 0;
+}
 .form-group label {
   color: #d1d5db;
   font-size: 0.8rem;
@@ -181,6 +185,8 @@
   font-size: 0.875rem;
   outline: none;
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   font-family: inherit;
   transition: border-color 0.2s;
 }
@@ -197,6 +203,7 @@
   display: flex;
   gap: 0.75rem;
   justify-content: flex-end;
+  flex-wrap: wrap;
   padding-top: 1.25rem;
   border-top: 1px solid #374151;
   margin-top: 0.5rem;
@@ -363,13 +370,33 @@
 }
 
 /* Responsive */
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .admin-form-grid,
   .admin-form-grid-3 {
     grid-template-columns: 1fr !important;
   }
   .span-2 { grid-column: span 1 !important; }
   .admin-page-header { flex-direction: column; }
+}
+
+@media (max-width: 640px) {
+  .btn-primary,
+  .btn-secondary {
+    white-space: normal;
+    text-align: center;
+    justify-content: center;
+    display: inline-flex;
+    align-items: center;
+  }
+  .admin-form-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .admin-form-actions .btn-primary,
+  .admin-form-actions .btn-secondary {
+    width: 100%;
+    box-sizing: border-box;
+  }
 }
 
 /* ============================
@@ -614,6 +641,12 @@
   }
 
   .admin-card {
+    padding: 0.95rem !important;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .drag-handle + .admin-card {
     padding-left: 3.25rem !important;
     padding-right: 0.75rem !important;
     padding-top: 0.75rem !important;

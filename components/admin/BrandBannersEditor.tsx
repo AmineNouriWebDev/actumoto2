@@ -372,10 +372,12 @@ export default function BrandBannersEditor({
           onSubmit={handleCreate}
           style={{
             background: "#111827",
-            padding: "1.25rem",
+            padding: "1rem",
             borderRadius: "0.75rem",
             border: "1px solid #374151",
             marginBottom: "1.5rem",
+            maxWidth: "100%",
+            boxSizing: "border-box",
           }}
         >
           <h3 style={{ color: "#ffffff", fontSize: "1rem", fontWeight: 600, marginBottom: "1rem" }}>
@@ -389,9 +391,9 @@ export default function BrandBannersEditor({
               onClick={() => setSourceMode("library")}
               disabled={savedBanners.length === 0}
               style={{
-                flex: 1,
-                minWidth: "220px",
-                padding: "0.75rem 1rem",
+                flex: "1 1 200px",
+                minWidth: 0,
+                padding: "0.75rem 0.9rem",
                 borderRadius: "0.5rem",
                 border: sourceMode === "library" ? "2px solid #ef4444" : "1px solid #4b5563",
                 background: sourceMode === "library" ? "#ef444420" : "#1f2937",
@@ -401,7 +403,7 @@ export default function BrandBannersEditor({
                 justifyContent: "center",
                 gap: "0.5rem",
                 fontWeight: 600,
-                fontSize: "0.875rem",
+                fontSize: "0.85rem",
                 cursor: savedBanners.length === 0 ? "not-allowed" : "pointer",
               }}
             >
@@ -417,9 +419,9 @@ export default function BrandBannersEditor({
                 setLinkInput("");
               }}
               style={{
-                flex: 1,
-                minWidth: "220px",
-                padding: "0.75rem 1rem",
+                flex: "1 1 200px",
+                minWidth: 0,
+                padding: "0.75rem 0.9rem",
                 borderRadius: "0.5rem",
                 border: sourceMode === "upload" ? "2px solid #ef4444" : "1px solid #4b5563",
                 background: sourceMode === "upload" ? "#ef444420" : "#1f2937",
@@ -429,7 +431,7 @@ export default function BrandBannersEditor({
                 justifyContent: "center",
                 gap: "0.5rem",
                 fontWeight: 600,
-                fontSize: "0.875rem",
+                fontSize: "0.85rem",
                 cursor: "pointer",
               }}
             >
@@ -441,7 +443,7 @@ export default function BrandBannersEditor({
           <div className="admin-form-grid">
             {sourceMode === "library" ? (
               <div className="form-group span-2">
-                <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem", marginBottom: "0.5rem" }}>
+                <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.5rem" }}>
                   <span>Sélectionnez une bannière sauvegardée *</span>
                   <span style={{ fontSize: "0.75rem", color: "#9ca3af", fontWeight: 400 }}>
                     Cliquez sur un visuel pour le réutiliser immédiatement
@@ -451,9 +453,9 @@ export default function BrandBannersEditor({
                 <div
                   style={{
                     display: "grid",
-                    gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(min(150px, 100%), 1fr))",
                     gap: "0.75rem",
-                    maxHeight: "300px",
+                    maxHeight: "360px",
                     overflowY: "auto",
                     padding: "0.25rem",
                   }}
@@ -597,8 +599,8 @@ export default function BrandBannersEditor({
             )}
 
             <div className="form-group span-2">
-              <label>Emplacement / Position d'affichage *</label>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem", marginTop: "0.25rem" }}>
+              <label>Emplacement / Position d&apos;affichage *</label>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))", gap: "0.75rem", marginTop: "0.25rem" }}>
                 <button
                   type="button"
                   onClick={() => setPosition("TOP")}
@@ -720,12 +722,12 @@ export default function BrandBannersEditor({
                 ? "💾 Cette bannière sera automatiquement sauvegardée pour les autres marques."
                 : "⚡ Aucun ré-upload nécessaire : le fichier existant sera réutilisé."}
             </span>
-            <div style={{ display: "flex", gap: "0.75rem" }}>
+            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", width: "100%", justifyContent: "flex-end" }}>
               <button
                 type="button"
                 onClick={() => setIsAdding(false)}
                 className="btn-secondary"
-                style={{ padding: "0.5rem 1rem", fontSize: "0.875rem" }}
+                style={{ padding: "0.5rem 1rem", fontSize: "0.875rem", flex: "1 1 auto" }}
               >
                 Annuler
               </button>
@@ -733,7 +735,7 @@ export default function BrandBannersEditor({
                 type="submit"
                 disabled={isPending}
                 className="btn-primary"
-                style={{ padding: "0.5rem 1.25rem", fontSize: "0.875rem" }}
+                style={{ padding: "0.5rem 1.25rem", fontSize: "0.875rem", flex: "1 1 auto" }}
               >
                 {isPending
                   ? "Enregistrement..."
@@ -770,11 +772,12 @@ export default function BrandBannersEditor({
               }}
             >
               {/* Image previews */}
-              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", minWidth: "180px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flex: "1 1 220px", minWidth: 0 }}>
                 <div
                   style={{
                     width: banner.position === "MIDDLE" ? "54px" : "90px",
                     height: banner.position === "MIDDLE" ? "54px" : "45px",
+                    flexShrink: 0,
                     background: "#111827",
                     borderRadius: "0.25rem",
                     overflow: "hidden",
@@ -787,20 +790,20 @@ export default function BrandBannersEditor({
                   <img
                     src={normalizeImg(banner.imageDesktop)}
                     alt="PC"
-                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                   />
                 </div>
                 {banner.imageMobile && (
-                  <div style={{ width: "35px", height: "45px", background: "#111827", borderRadius: "0.25rem", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid #4b5563" }} title="Image Mobile">
+                  <div style={{ width: "35px", height: "45px", flexShrink: 0, background: "#111827", borderRadius: "0.25rem", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid #4b5563" }} title="Image Mobile">
                     <img
                       src={normalizeImg(banner.imageMobile)}
                       alt="Mobile"
-                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                      style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
                     />
                   </div>
                 )}
-                <div>
-                  <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#f3f4f6" }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "#f3f4f6", wordBreak: "break-word" }}>
                     {banner.title || `Bannière #${index + 1}`}
                   </div>
                   {banner.link && (
@@ -808,16 +811,19 @@ export default function BrandBannersEditor({
                       href={banner.link}
                       target="_blank"
                       rel="noopener noreferrer"
-                      style={{ fontSize: "0.75rem", color: "#60a5fa", display: "flex", alignItems: "center", gap: "0.25rem", textDecoration: "none" }}
+                      style={{ fontSize: "0.75rem", color: "#60a5fa", display: "flex", alignItems: "center", gap: "0.25rem", textDecoration: "none", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
                     >
-                      <ExternalLink size={12} /> {banner.link.replace(/^https?:\/\//, "")}
+                      <ExternalLink size={12} style={{ flexShrink: 0 }} />
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {banner.link.replace(/^https?:\/\//, "")}
+                      </span>
                     </a>
                   )}
                 </div>
               </div>
 
               {/* Emplacement dropdown / selector */}
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", maxWidth: "100%" }}>
                 <span style={{ fontSize: "0.8rem", color: "#9ca3af" }}>Position :</span>
                 <select
                   value={banner.position || "TOP"}
@@ -830,6 +836,7 @@ export default function BrandBannersEditor({
                     borderRadius: "0.375rem",
                     fontSize: "0.8rem",
                     cursor: "pointer",
+                    maxWidth: "100%",
                   }}
                 >
                   <option value="TOP">⬆️ En haut</option>

@@ -31,7 +31,7 @@ export default function BrandDealersEditor({ initialDealers = [] }: { initialDea
 
   return (
     <div style={{ borderTop: "1px solid #374151", paddingTop: "1.5rem", marginTop: "1rem" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
         <h3 style={{ color: "#d1d5db", fontSize: "1rem", fontWeight: 600, margin: 0 }}>🏪 Revendeurs / Points de vente</h3>
         <button type="button" onClick={addDealer} className="btn-secondary" style={{ padding: "0.25rem 0.75rem", fontSize: "0.85rem" }}>
           + Ajouter un revendeur
