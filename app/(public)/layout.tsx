@@ -8,6 +8,7 @@ import PushNotificationPrompt from "@/components/notifications/PushNotificationP
 import ProfileCompletionPrompt from "@/components/client/ProfileCompletionPrompt";
 import AnalyticsScripts from "@/components/seo/AnalyticsScripts";
 import ActumotoTracker from "@/components/seo/ActumotoTracker";
+import ServiceWorkerRegister from "@/components/seo/ServiceWorkerRegister";
 import prisma from "@/lib/prisma";
 
 const DEFAULT_TITLE = "Comparateur de Prix Moto & Scooter N°1 en Tunisie | actumoto.tn";
@@ -118,7 +119,7 @@ export default async function RootLayout({
   return (
     <html lang="fr-TN">
       <head>
-        <link rel="manifest" href="/manifest.webmanifest?v=2" />
+        <link rel="manifest" href="/manifest.webmanifest?v=3" />
         <link rel="author" href="https://maxsolving.com" />
         <meta name="theme-color" content="#000000" />
         <link
@@ -140,6 +141,7 @@ export default async function RootLayout({
           metaPixelId={metaPixelId}
         />
         <ActumotoTracker />
+        <ServiceWorkerRegister />
         <ToastProvider />
         <Header />
         <MainLayoutWrapper>{children}</MainLayoutWrapper>
