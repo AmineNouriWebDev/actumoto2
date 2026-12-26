@@ -1952,6 +1952,8 @@ body.burger-menu-open {
         display: flex;
         flex-direction: column;
         height: 100%;
+        width: 100%;
+        min-width: 0;
         position: relative; /* Important pour le positionnement */
         z-index: 1; /* Niveau de base */
       }
@@ -2295,20 +2297,21 @@ body.burger-menu-open {
 
       #models-container {
         display: grid;
-        grid-template-columns: repeat(1, 1fr);
+        grid-template-columns: minmax(0, 1fr);
         gap: 1.5rem;
         align-items: start;
+        width: 100%;
       }
 
       @media (min-width: 768px) {
         #models-container {
-          grid-template-columns: repeat(2, 1fr);
+          grid-template-columns: repeat(2, minmax(0, 1fr));
         }
       }
 
       @media (min-width: 1024px) {
         #models-container {
-          grid-template-columns: repeat(3, 1fr);
+          grid-template-columns: repeat(3, minmax(0, 1fr));
         }
       }
 
@@ -2338,6 +2341,8 @@ body.burger-menu-open {
         display: flex;
         flex-direction: column;
         height: 100%;
+        width: 100%;
+        min-width: 0;
         position: relative;
       }
 
@@ -2366,6 +2371,8 @@ body.burger-menu-open {
         flex: 1;
         display: flex;
         flex-direction: column;
+        min-width: 0;
+        width: 100%;
         padding: 1.5rem;
       }
 
@@ -2396,6 +2403,8 @@ body.burger-menu-open {
         border-top: 1px solid rgba(255, 0, 0, 0.1);
         overflow-x: auto;
         align-items: center;
+        max-width: 100%;
+        min-width: 0;
       }
 
       .thumbnail {
@@ -2422,6 +2431,7 @@ body.burger-menu-open {
       .thumbnail-group {
         display: flex;
         gap: 0.5rem;
+        min-width: 0;
         transition: opacity 0.3s ease;
       }
 
@@ -3009,20 +3019,21 @@ body.burger-menu-open {
 /* #models-container grid (exact replica from modeles.html) */
 #models-container {
   display: grid;
-  grid-template-columns: repeat(1, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   align-items: start;
+  width: 100%;
 }
 
 @media (min-width: 768px) {
   #models-container {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1024px) {
   #models-container {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -3426,6 +3437,7 @@ body.burger-menu-open {
 @media (min-width: 641px) {
   .model-card-actions-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;

@@ -11,6 +11,18 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/index.html", destination: "/", permanent: true },
+      {
+        source: "/modeles.html",
+        has: [{ type: "query", key: "category", value: "(?<category>.+)" }],
+        missing: [
+          { type: "query", key: "marque" },
+          { type: "query", key: "minPrice" },
+          { type: "query", key: "maxPrice" },
+          { type: "query", key: "search" },
+        ],
+        destination: "/categories/:category",
+        permanent: true,
+      },
       { source: "/modeles.html", destination: "/modeles", permanent: true },
       { source: "/occasion.html", destination: "/occasion", permanent: true },
       { source: "/comparateur.html", destination: "/comparateur", permanent: true },

@@ -251,6 +251,17 @@ export default async function CategoriePage({ params }: { params: Promise<{ cate
         description: seo.description,
         inLanguage: "fr-TN",
         isPartOf: { "@id": "https://actumoto.tn/#website" },
+        ...(minPrice !== null
+          ? {
+              offers: {
+                "@type": "AggregateOffer",
+                priceCurrency: "TND",
+                lowPrice: minPrice,
+                ...(maxPrice !== null ? { highPrice: maxPrice } : {}),
+                offerCount: modelsData.length,
+              },
+            }
+          : {}),
       },
       {
         "@type": "BreadcrumbList",
@@ -306,6 +317,10 @@ export default async function CategoriePage({ params }: { params: Promise<{ cate
 
       <section className="pt-[2px] pb-8 relative" role="main">
         <div className="container mx-auto px-4">
+          <div className="sr-only">
+            <h1>{seo.h1}</h1>
+            <p>{seo.description}</p>
+          </div>
 
           {sortedBrands.length === 0 ? (
             <div className="flex items-center justify-center w-full min-h-[50vh] p-4">
@@ -326,79 +341,6 @@ export default async function CategoriePage({ params }: { params: Promise<{ cate
               ))}
             </div>
           )}
-
-          {/* Editorial SEO & Internal Linking Block (below product grid to keep top view clean) */}
-          <article className="mt-10 rounded-2xl border border-zinc-800/80 bg-[#121318]/90 p-5 sm:p-7 text-zinc-300 shadow-lg">
-            <h1 className="text-xl sm:text-2xl font-bold text-white mb-2">
-              {seo.h1}
-            </h1>
-            <p className="text-sm sm:text-base text-zinc-300 leading-relaxed mb-4">
-              {seo.intro}
-            </p>
-
-            {modelsData.length > 0 && (
-              <div className="flex flex-wrap gap-2 text-xs sm:text-sm text-zinc-200 mb-5">
-                <span className="rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-1.5">
-                  <strong className="text-white">{modelsData.length}</strong> modèle(s) référencé(s)
-                </span>
-                <span className="rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-1.5">
-                  <strong className="text-white">{sortedBrands.length}</strong> marque(s) disponible(s)
-                </span>
-                {minPrice !== null && (
-                  <span className="rounded-lg bg-zinc-900 border border-zinc-800 px-3 py-1.5">
-                    Prix :{" "}
-                    <strong className="text-red-400">
-                      {maxPrice && maxPrice !== minPrice
-                        ? `${fmtPrice(minPrice)} à ${fmtPrice(maxPrice)}`
-                        : fmtPrice(minPrice)}
-                    </strong>
-                  </span>
-                )}
-              </div>
-            )}
-
-            {sortedBrands.length > 0 && (
-              <div className="mb-5">
-                <h2 className="text-xs uppercase tracking-wider text-zinc-400 font-semibold mb-2.5">
-                  Marques {seo.label} en Tunisie
-                </h2>
-                <div className="flex flex-wrap gap-2">
-                  {sortedBrands.map((brandKey) => (
-                    <Link
-                      key={brandKey}
-                      href={`/marques/${encodeURIComponent(brandKey)}`}
-                      className="rounded-full border border-zinc-700/80 bg-zinc-900/90 px-3 py-1 text-xs font-medium text-zinc-200 hover:border-red-500 hover:text-white transition"
-                    >
-                      {brandKey}
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-zinc-800/80">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-zinc-400 mr-1">Autres catégories :</span>
-                {POPULAR_CATEGORIES.filter(
-                  (c) => c.slug.toLowerCase() !== categoryName.toLowerCase()
-                ).map((c) => (
-                  <Link
-                    key={c.slug}
-                    href={`/categories/${encodeURIComponent(c.slug)}`}
-                    className="rounded-md bg-zinc-900 px-2.5 py-1 text-zinc-300 hover:text-white hover:bg-zinc-800 transition"
-                  >
-                    {c.label}
-                  </Link>
-                ))}
-              </div>
-              <Link
-                href="/comparateur"
-                className="inline-flex items-center rounded-lg bg-red-600 hover:bg-red-500 px-3.5 py-1.5 text-xs font-semibold text-white transition"
-              >
-                Comparer les modèles →
-              </Link>
-            </div>
-          </article>
         </div>
       </section>
 

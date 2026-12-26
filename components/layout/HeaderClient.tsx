@@ -44,7 +44,7 @@ export default function HeaderClient({
 
             {/* Centre : Logo plaque métallique Actumoto.tn */}
             <div className="flex items-center justify-center">
-              <h1 className="sr-only">actumoto.tn - Concessionnaire moto Tunisie</h1>
+              <span className="sr-only">actumoto.tn — Comparateur de prix moto et scooter en Tunisie</span>
               <Link
                 href="/"
                 aria-label="Retour à l'accueil actumoto.tn"

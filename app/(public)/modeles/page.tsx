@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { permanentRedirect } from "next/navigation";
 import CatalogClient from "@/components/modeles/CatalogClient";
 import prisma from "@/lib/prisma";
+import { auth } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +14,23 @@ export const metadata = {
   alternates: { canonical: "/modeles" },
 };
 
-export default async function ModelesPage() {
+export default async function ModelesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const sp = await searchParams;
+  const rawCategory = typeof sp.category === "string" ? sp.category.trim() : "";
+  const hasExtraFilters = Boolean(
+    sp.marque || sp.minPrice || sp.maxPrice || sp.search
+  );
+  if (rawCategory && !hasExtraFilters) {
+    permanentRedirect(`/categories/${encodeURIComponent(rawCategory)}`);
+  }
+
+  const session = await auth();
+  const isLoggedIn = Boolean(session?.user?.id);
+
   const modelsData = await prisma.model.findMany({
     where: { isVisible: true },
     include: { brand: true, category: true, images: { orderBy: { orderIndex: "asc" } }, specs: true },
@@ -96,7 +114,7 @@ export default async function ModelesPage() {
       </div>
 
       <Suspense fallback={<div className="container mx-auto p-12 text-center text-xl">Chargement du catalogue...</div>}>
-        <CatalogClient models={formattedModels} />
+        <CatalogClient models={formattedModels} isLoggedIn={isLoggedIn} />
       </Suspense>
     </>
   );

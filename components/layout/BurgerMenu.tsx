@@ -351,6 +351,7 @@ export default function BurgerMenu({
                         title={cat.name}
                         aria-label={cat.name}
                       >
+                        <span className="sr-only">{cat.name} en Tunisie</span>
                         {/* Icône agrandie sans texte sur fond blanc */}
                         <div className="w-full h-12 sm:h-14 flex items-center justify-center p-1">
                           <img
@@ -510,6 +511,20 @@ export default function BurgerMenu({
             </span>
           )}
         </button>
+      )}
+
+      {/* Liens de navigation rendus côté serveur pour accessibilité et indexation SEO (sans impact visuel) */}
+      {!mounted && (
+        <nav className="sr-only" aria-label="Catégories et navigation catalogue">
+          {categories?.map((cat, idx) => (
+            <Link key={cat.id || idx} href={`/categories/${encodeURIComponent(cat.name)}`}>
+              {cat.name} en Tunisie
+            </Link>
+          ))}
+          <Link href="/modeles">Catalogue motos et scooters</Link>
+          <Link href="/comparateur">Comparateur motos Tunisie</Link>
+          <Link href="/occasion">Motos occasion Tunisie</Link>
+        </nav>
       )}
 
       {/* Rendu via Portal pour s'affranchir du backdrop-filter du header et être au-dessus du slider */}

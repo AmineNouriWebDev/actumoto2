@@ -5,7 +5,7 @@ import { useMemo, Fragment } from "react";
 import ModelCard from "./ModelCard";
 import ComparateurBar from "./ComparateurBar";
 
-export default function CatalogClient({ models }: { models: any[] }) {
+export default function CatalogClient({ models, isLoggedIn = false }: { models: any[]; isLoggedIn?: boolean }) {
   const searchParams = useSearchParams();
 
   // Lecture des paramètres de recherche pour filtrer directement (compatible SSR et client)
@@ -64,33 +64,36 @@ export default function CatalogClient({ models }: { models: any[] }) {
   }, [filteredModels]);
 
   return (
-    <div className="container mx-auto px-4 pt-[2px] pb-8 max-w-[1400px]">
-      {filteredModels.length === 0 ? (
-        <div className="text-center py-20 text-gray-500 text-lg">
-          Aucun modèle ne correspond à vos critères.
-        </div>
-      ) : (
-        <div id="models-container" role="list" aria-label="Liste des modèles de motos">
-          {sortedBrands.map((brandKey) => (
-            <Fragment key={brandKey}>
-              <div key={`header-${brandKey}`} className="brand-group-header">
-                {brandKey}
-              </div>
-              {groupedByBrand[brandKey].map((model: any, index: number) => (
-                <ModelCard
-                  key={`${brandKey}-${model.id || index}`}
-                  model={model}
-                  brand={brandKey}
-                  index={index}
-                />
-              ))}
-            </Fragment>
-          ))}
-        </div>
-      )}
+    <section className="pt-[2px] pb-8 relative" role="main">
+      <div className="container mx-auto px-4">
+        {filteredModels.length === 0 ? (
+          <div className="text-center py-20 text-gray-500 text-lg">
+            Aucun modèle ne correspond à vos critères.
+          </div>
+        ) : (
+          <div id="models-container" role="list" aria-label="Liste des modèles de motos">
+            {sortedBrands.map((brandKey) => (
+              <Fragment key={brandKey}>
+                <div key={`header-${brandKey}`} className="brand-group-header">
+                  {brandKey}
+                </div>
+                {groupedByBrand[brandKey].map((model: any, index: number) => (
+                  <ModelCard
+                    key={`${brandKey}-${model.id || index}`}
+                    model={model}
+                    brand={brandKey}
+                    index={index}
+                    isLoggedIn={isLoggedIn}
+                  />
+                ))}
+              </Fragment>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Barre de comparaison flottante */}
       <ComparateurBar />
-    </div>
+    </section>
   );
 }
