@@ -1,8 +1,36 @@
 // Service Worker Actumoto.tn — PWA & Notifications Push Natives (VAPID)
 
-const CACHE_NAME = "actumoto-pwa-v3";
+const CACHE_NAME = "actumoto-pwa-v4";
 const OFFLINE_FALLBACK_URL = "/offline.html";
-const PRECACHE_URLS = [OFFLINE_FALLBACK_URL, "/img/icon-192x192.png?v=3"];
+const PRECACHE_URLS = [OFFLINE_FALLBACK_URL];
+
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchNavigationWithRetry(request) {
+  try {
+    return await fetch(request);
+  } catch {
+    // Sur certains smartphones (ex. réveil réseau/Wi-Fi après veille), la 1ère socket échoue :
+    // on retente silencieusement avant d'afficher la page de repli.
+    const delays = [350, 750, 1200];
+    for (const ms of delays) {
+      await waitMs(ms);
+      try {
+        return await fetch(request.url, {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          redirect: "manual",
+        });
+      } catch {
+        // Réessayer jusqu'à épuisement des délais
+      }
+    }
+    throw new Error("Navigation network failed after retries");
+  }
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -37,24 +65,13 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Navigation réseau en priorité : évite le blocage WebAPK/Samsung en cas de micro-coupure réseau
+  // Navigation réseau en priorité avec tentatives automatiques en cas de réveil réseau
   if (request.mode === "navigate") {
     if (url.pathname.startsWith("/api/")) return;
 
     event.respondWith(
-      fetch(request).catch(async () => {
+      fetchNavigationWithRetry(request).catch(async () => {
         const cached = await caches.match(OFFLINE_FALLBACK_URL);
-        return cached || Response.error();
-      })
-    );
-    return;
-  }
-
-  // Permet d'afficher l'icône sur offline.html si hors ligne
-  if (url.pathname === "/img/icon-192x192.png") {
-    event.respondWith(
-      fetch(request).catch(async () => {
-        const cached = await caches.match("/img/icon-192x192.png?v=3");
         return cached || Response.error();
       })
     );
