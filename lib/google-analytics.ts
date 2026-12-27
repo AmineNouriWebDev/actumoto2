@@ -66,6 +66,49 @@ function formatDateYMD(daysAgo: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+async function resolveGscSiteUrl(
+  accessToken: string,
+  preferredSiteUrl: string
+): Promise<{ siteUrl: string; unverifiedMatch: boolean }> {
+  try {
+    const res = await fetch("https://searchconsole.googleapis.com/webmasters/v3/sites", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return { siteUrl: preferredSiteUrl, unverifiedMatch: false };
+    const json = await res.json();
+    const entries: Array<{ siteUrl?: string; permissionLevel?: string }> = json?.siteEntry || [];
+    const verified = entries.filter(
+      (e) => e.siteUrl && e.permissionLevel && e.permissionLevel !== "siteUnverifiedUser"
+    );
+
+    const normalize = (u: string) => u.replace(/\/+$/, "").toLowerCase();
+    const exactVerified = verified.find(
+      (e) => normalize(e.siteUrl || "") === normalize(preferredSiteUrl)
+    );
+    if (exactVerified?.siteUrl) {
+      return { siteUrl: exactVerified.siteUrl, unverifiedMatch: false };
+    }
+
+    const candidates = ["https://actumoto.tn/", "sc-domain:actumoto.tn", "https://www.actumoto.tn/"];
+    for (const c of candidates) {
+      const hit = verified.find((e) => normalize(e.siteUrl || "") === normalize(c));
+      if (hit?.siteUrl) {
+        return { siteUrl: hit.siteUrl, unverifiedMatch: false };
+      }
+    }
+
+    if (verified[0]?.siteUrl) {
+      return { siteUrl: verified[0].siteUrl, unverifiedMatch: false };
+    }
+
+    const unverifiedMatch = entries.some((e) => e.permissionLevel === "siteUnverifiedUser");
+    return { siteUrl: preferredSiteUrl, unverifiedMatch };
+  } catch {
+    return { siteUrl: preferredSiteUrl, unverifiedMatch: false };
+  }
+}
+
 async function fetchGscQuery(
   accessToken: string,
   siteUrl: string,
@@ -173,37 +216,44 @@ export async function getDashboardAnalytics(days = 30) {
   };
 
   if (accessToken) {
+    let resolvedSiteUrl = gscSiteUrl;
+    let unverifiedMatch = false;
     try {
+      const resolved = await resolveGscSiteUrl(accessToken, gscSiteUrl);
+      resolvedSiteUrl = resolved.siteUrl;
+      unverifiedMatch = resolved.unverifiedMatch;
+      gsc.siteUrl = resolvedSiteUrl;
+
       const startDate = formatDateYMD(safeDays);
       const endDate = formatDateYMD(0);
       const [totalsRes, dailyRes, queriesRes, pagesRes, devicesRes, countriesRes] =
         await Promise.all([
-          fetchGscQuery(accessToken, gscSiteUrl, { startDate, endDate }),
-          fetchGscQuery(accessToken, gscSiteUrl, {
+          fetchGscQuery(accessToken, resolvedSiteUrl, { startDate, endDate }),
+          fetchGscQuery(accessToken, resolvedSiteUrl, {
             startDate,
             endDate,
             dimensions: ["date"],
             rowLimit: 95,
           }),
-          fetchGscQuery(accessToken, gscSiteUrl, {
+          fetchGscQuery(accessToken, resolvedSiteUrl, {
             startDate,
             endDate,
             dimensions: ["query"],
             rowLimit: 20,
           }),
-          fetchGscQuery(accessToken, gscSiteUrl, {
+          fetchGscQuery(accessToken, resolvedSiteUrl, {
             startDate,
             endDate,
             dimensions: ["page"],
             rowLimit: 20,
           }),
-          fetchGscQuery(accessToken, gscSiteUrl, {
+          fetchGscQuery(accessToken, resolvedSiteUrl, {
             startDate,
             endDate,
             dimensions: ["device"],
             rowLimit: 10,
           }),
-          fetchGscQuery(accessToken, gscSiteUrl, {
+          fetchGscQuery(accessToken, resolvedSiteUrl, {
             startDate,
             endDate,
             dimensions: ["country"],
@@ -258,7 +308,13 @@ export async function getDashboardAnalytics(days = 30) {
         impressions: Number(r.impressions || 0),
       }));
     } catch (err: any) {
-      gsc.error = err?.message || "Erreur Search Console";
+      const rawMsg = err?.message || "Erreur Search Console";
+      const saEmail = process.env.GOOGLE_SA_CLIENT_EMAIL?.trim() || "compte de service Google";
+      if (unverifiedMatch || rawMsg.includes("403") || rawMsg.includes("sufficient permission")) {
+        gsc.error = `Accès refusé (403) sur ${resolvedSiteUrl} : propriété non confirmée pour le compte API (${saEmail}). Validez ${resolvedSiteUrl} puis retirez et ré-ajoutez cet email dans Search Console → Paramètres → Utilisateurs et autorisations (accès Complet ou Restreint).`;
+      } else {
+        gsc.error = rawMsg;
+      }
     }
   }
 

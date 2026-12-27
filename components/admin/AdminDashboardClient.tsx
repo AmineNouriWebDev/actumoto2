@@ -12,6 +12,7 @@ import {
   ExternalLink,
   AlertTriangle,
   CheckCircle2,
+  XCircle,
   MousePointerClick,
   Eye,
   Heart,
@@ -452,23 +453,50 @@ export default function AdminDashboardClient({
                   ? "Finaliser la connexion Google Analytics 4 (1 champ requis)"
                   : "Statut de connexion des API Google"}
               </div>
-              {gsc.connected && (
-                <div style={{ color: "#34d399", fontSize: "0.82rem", marginTop: "0.35rem", display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                  <CheckCircle2 size={14} /> Google Search Console connecté sur <strong>{gsc.siteUrl}</strong>
-                </div>
-              )}
-              {ga4.error && (
-                <p style={{ color: "#e5e7eb", fontSize: "0.83rem", margin: "0.4rem 0 0", lineHeight: 1.45 }}>
-                  {ga4.error}
-                  <br />
-                  <span style={{ color: "#9ca3af" }}>
-                    (Note : <strong>376469512</strong> est votre numéro de compte Analytics. L&apos;<strong>ID de propriété</strong> se trouve dans{" "}
-                    <em>Google Analytics → Admin → colonne Propriété → Informations sur la propriété</em>, en haut à droite.)
-                  </span>
-                </p>
-              )}
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", marginTop: "0.55rem", fontSize: "0.83rem" }}>
+                {ga4.connected ? (
+                  <div style={{ color: "#34d399", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                    <CheckCircle2 size={14} />
+                    <span>
+                      <strong>Google Analytics 4</strong> : connecté (Propriété <strong>{ga4.propertyId}</strong>)
+                    </span>
+                  </div>
+                ) : (
+                  <div style={{ color: "#fbbf24", display: "flex", alignItems: "flex-start", gap: "0.4rem", lineHeight: 1.45 }}>
+                    <XCircle size={15} style={{ marginTop: "0.15rem", flexShrink: 0, color: "#f87171" }} />
+                    <div>
+                      <strong>Google Analytics 4</strong> : non connecté —{" "}
+                      <span style={{ color: "#e5e7eb" }}>{ga4.error || "Configuration manquante"}</span>
+                      <br />
+                      <span style={{ color: "#9ca3af" }}>
+                        (Note : <strong>376469512</strong> est votre numéro de compte Analytics. L&apos;<strong>ID de propriété</strong> se trouve dans{" "}
+                        <em>Google Analytics → Admin → colonne Propriété → Informations sur la propriété</em>, en haut à droite.)
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {gsc.connected ? (
+                  <div style={{ color: "#34d399", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                    <CheckCircle2 size={14} />
+                    <span>
+                      <strong>Google Search Console</strong> : connecté sur <strong>{gsc.siteUrl}</strong>
+                    </span>
+                  </div>
+                ) : (
+                  <div style={{ color: "#fbbf24", display: "flex", alignItems: "flex-start", gap: "0.4rem", lineHeight: 1.45 }}>
+                    <XCircle size={15} style={{ marginTop: "0.15rem", flexShrink: 0, color: "#f87171" }} />
+                    <div>
+                      <strong>Google Search Console</strong> ({gsc.siteUrl}) : non connecté —{" "}
+                      <span style={{ color: "#e5e7eb" }}>
+                        {gsc.error || "Permissions insuffisantes ou propriété non confirmée."}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
               {propMessage && (
-                <p style={{ color: "#fca5a5", fontSize: "0.8rem", margin: "0.4rem 0 0" }}>{propMessage}</p>
+                <p style={{ color: "#fca5a5", fontSize: "0.8rem", margin: "0.45rem 0 0" }}>{propMessage}</p>
               )}
             </div>
 
